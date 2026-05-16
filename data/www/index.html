@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Power Strip Control</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚡ Power Strip</h1>
+            <div class="status-bar">
+                <span id="wifiStatus" class="badge">Connecting...</span>
+                <span id="ipAddress" class="badge">--</span>
+            </div>
+        </header>
+
+        <section class="relays">
+            <h2>Switches</h2>
+            <div id="relayList"></div>
+            <div class="relay-actions">
+                <button id="btnAllOn" class="btn btn-primary">All On</button>
+                <button id="btnAllOff" class="btn btn-danger">All Off</button>
+            </div>
+        </section>
+
+        <section class="wifi-config">
+            <h2>WiFi Configuration</h2>
+            <div class="form-group">
+                <label for="scanResults">Available Networks</label>
+                <button id="btnScan" class="btn btn-secondary">Scan</button>
+                <select id="scanResults"></select>
+            </div>
+            <div class="form-group">
+                <label for="wifiSsid">SSID</label>
+                <input type="text" id="wifiSsid" placeholder="Enter SSID">
+            </div>
+            <div class="form-group">
+                <label for="wifiPass">Password</label>
+                <input type="password" id="wifiPass" placeholder="Enter password">
+            </div>
+            <button id="btnSaveWifi" class="btn btn-primary">Save & Reboot</button>
+            <button id="btnResetWifi" class="btn btn-danger">Reset WiFi</button>
+        </section>
+
+        <section class="ota">
+            <h2>Firmware Update (OTA)</h2>
+            <p>Select a <code>.uf2</code> firmware file to upload.</p>
+            <input type="file" id="otaFile" accept=".uf2,.bin">
+            <button id="btnOta" class="btn btn-warning">Upload Firmware</button>
+            <div id="otaProgress" class="progress-bar hidden"><div id="otaBar"></div></div>
+            <p id="otaStatus"></p>
+        </section>
+
+        <footer>
+            <p>BK7231T Power Strip &mdash; LibreTiny + PlatformIO</p>
+        </footer>
+    </div>
+    <script src="/script.js"></script>
+</body>
+</html>
