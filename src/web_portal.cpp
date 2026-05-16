@@ -118,12 +118,12 @@ footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 <script>
 const API='';let swNames=[],powerOnVals=[],edSched=-1,selDays=0;
 async function fetchStatus(){try{const r=await fetch(API+'/api/status');const d=await r.json();updSt(d)}catch(e){document.getElementById('wifiStatus').textContent='Offline'}}
-function updSt(d){const w=document.getElementById('wifiStatus');if(d.wifi==='ap'){w.textContent='🔓 AP Mode';w.style.color='#e67e22'}else{w.textContent='📶 Connected ('+d.rssi+' dBm)';w.style.color='#2ecc71'}
+function updSt(d){const w=document.getElementById('wifiStatus');if(d.wifi==='ap'){w.textContent='🔓 AP Mode';w.style.color='#e67e22'}else{w.textContent='📶 '+(d.ssid||'WiFi')+' ('+d.rssi+' dBm)';w.style.color='#2ecc71'}
 document.getElementById('ipAddress').textContent=d.ip;if(d.local_time)document.getElementById('localTime').textContent=d.local_time;swNames=d.names||['Switch 1','Switch 2','Switch 3','Switch 4'];powerOnVals=d.powerOn||[0,0,0,0];const list=document.getElementById('relayList');list.innerHTML='';d.relays.forEach((s,i)=>{const div=document.createElement('div');div.className='relay-item';div.innerHTML='<div class=relay-left><span class=switch-name data-idx="'+i+'">'+(swNames[i]||'Switch '+(i+1))+'</span><button class=btn-gear data-idx="'+i+'">⚙</button></div><div class=relay-controls><button class=btn-sched data-idx="'+i+'">⏱</button><label class=toggle><input type=checkbox'+(s?' checked':'')+' data-idx="'+i+'"><span class=slider></span></label></div>';list.appendChild(div);div.querySelector('input').addEventListener('change',function(){setRelay(i,this.checked?1:0)})
 const ne=div.querySelector('.switch-name');ne.addEventListener('click',function(){const nn=prompt('Rename switch:',swNames[i]);if(nn&&nn.trim()&&nn.trim()!==swNames[i]){swNames[i]=nn.trim();ne.textContent=swNames[i];fetch(API+'/api/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:swNames})}).catch(e=>{})}})
 div.querySelector('.btn-sched').addEventListener('click',function(){openSched(i)})
 div.querySelector('.btn-gear').addEventListener('click',function(){openPowerOn(i)})})}
-async function setRelay(id,state){await fetch(API+'/api/relay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,state})})}
+async function setRelay(id,state){await fetch(API+'/api/relay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,state})});fetchStatus()}
 async function setAll(state){await fetch(API+'/api/all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:state?1:0})});fetchStatus()}
 async function scanWifi(){const sel=document.getElementById('scanResults');sel.innerHTML='<option>Scanning...</option>';try{const r=await fetch(API+'/api/wifi/scan');const n=await r.json();sel.innerHTML='';n.forEach(net=>{const o=document.createElement('option');o.value=net.ssid;o.textContent=net.ssid+' ('+net.rssi+' dBm)';sel.appendChild(o)});if(n.length===0)sel.innerHTML='<option>No networks found</option>'}catch(e){sel.innerHTML='<option>Scan failed</option>'}}
 async function saveWifi(){const ssid=document.getElementById('wifiSsid').value.trim();const pass=document.getElementById('wifiPass').value.trim();if(!ssid)return alert('Enter an SSID');try{const r=await fetch(API+'/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid,pass})});const d=await r.json();if(d.rebooting)document.getElementById('wifiStatus').textContent='Rebooting...'}catch(e){alert('Failed to save WiFi')}}
@@ -270,6 +270,7 @@ void WebPortal::handleStatus() {
     }
     json += "],";
     json += "\"wifi\":\"" + String(_wifi.isApMode() ? "ap" : "connected") + "\",";
+    json += "\"ssid\":\"" + _wifi.getSsid() + "\",";
     json += "\"rssi\":" + String(_wifi.getRssi()) + ",";
     json += "\"ip\":\"" + _wifi.getIp() + "\",";
     json += "\"time_synced\":" + String(_scheduler.isTimeSynced() ? "true" : "false") + ",";

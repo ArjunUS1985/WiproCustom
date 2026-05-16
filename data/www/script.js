@@ -26,7 +26,7 @@ function updateStatus(data) {
         wifiBadge.textContent = '🔓 AP Mode';
         wifiBadge.style.color = '#e67e22';
     } else {
-        wifiBadge.textContent = `📶 Connected (${data.rssi} dBm)`;
+        wifiBadge.textContent = `📶 ${data.ssid || 'WiFi'} (${data.rssi} dBm)`;
         wifiBadge.style.color = '#2ecc71';
     }
 
@@ -114,6 +114,7 @@ async function setRelay(id, state) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, state })
     });
+    fetchStatus();  // Re-sync UI immediately after toggle
 }
 
 async function setAll(state) {

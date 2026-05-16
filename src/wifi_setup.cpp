@@ -1,8 +1,8 @@
 #include "wifi_setup.h"
 #include <WiFi.h>
 
-// Connection timeout: give enough time for slow routers / DHCP
-#define STA_TIMEOUT_MS 30000
+#define STA_TIMEOUT_MS   15000   // connect attempt timeout
+#define STA_RETRY_MS     30000   // retry STA connection every 30s
 
 static Settings settings;
 
@@ -17,14 +17,50 @@ void WifiManager::begin(bool forceAp) {
 
     String ssid, pass;
     if (loadCredentials(ssid, pass)) {
+        // Try STA — if it connects, AP stays off
         if (connectSta(ssid, pass)) {
             _apMode = false;
+            // Pure STA mode
+            WiFi.mode(WIFI_STA);
+            WiFi.setAutoReconnect(true);
             return;
         }
     }
 
-    // No valid creds or connection failed
+    // STA failed or no creds — start AP+STA concurrent
     enterApMode();
+}
+
+void WifiManager::tick() {
+    // If already connected to STA, nothing to do
+    if (WiFi.status() == WL_CONNECTED) return;
+
+    // Only retry if in AP+STA mode with saved credentials
+    if (!_apMode) return;
+    String ssid, pass;
+    if (!loadCredentials(ssid, pass)) return;
+
+    unsigned long now = millis();
+    if (now - _lastStaRetry < STA_RETRY_MS) return;
+    _lastStaRetry = now;
+
+    Serial.println(F("WiFi: Retrying STA connection..."));
+    // Don't block — non-blocking connect attempt
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.begin(ssid.c_str(), pass.c_str());
+
+    // Quick non-blocking check (500ms)
+    unsigned long start = millis();
+    while (millis() - start < 500) {
+        if (WiFi.status() == WL_CONNECTED) {
+            Serial.println();
+            Serial.println(F("WiFi: Reconnected!"));
+            WiFi.setAutoReconnect(true);
+            return;
+        }
+        delay(10);
+    }
+    Serial.println(F("WiFi: STA still unavailable"));
 }
 
 bool WifiManager::loadCredentials(String& ssid, String& pass) {
@@ -46,6 +82,10 @@ bool WifiManager::hasCredentials() {
     return settings.load();
 }
 
+bool WifiManager::isStaConnected() const {
+    return (WiFi.status() == WL_CONNECTED);
+}
+
 bool WifiManager::connectSta(const String& ssid, const String& pass) {
     Serial.print(F("WiFi: Connecting to \""));
     Serial.print(ssid);
@@ -56,49 +96,51 @@ bool WifiManager::connectSta(const String& ssid, const String& pass) {
 
     unsigned long start = millis();
     while (millis() - start < STA_TIMEOUT_MS) {
-        int status = WiFi.status();
-        if (status == WL_CONNECTED) {
+        if (WiFi.status() == WL_CONNECTED) {
             Serial.println();
             Serial.println(F("WiFi: Connected!"));
             Serial.print(F("WiFi: IP address: "));
             Serial.println(WiFi.localIP());
-
-            // Enable auto-reconnect for robustness
             WiFi.setAutoReconnect(true);
-
             return true;
         }
         delay(500);
         Serial.print(".");
     }
 
-    int status = WiFi.status();
     Serial.println();
     Serial.print(F("WiFi: Connection failed (status="));
-    Serial.print(status);
+    Serial.print(WiFi.status());
     Serial.println(F(")"));
     return false;
 }
 
 void WifiManager::enterApMode() {
     _apMode = true;
-    WiFi.mode(WIFI_AP);
+    // AP + STA concurrent — captive portal on AP, periodic STA retry
+    WiFi.mode(WIFI_AP_STA);
 
-    // Configure AP IP BEFORE starting softAP
     IPAddress local_ip(192, 168, 4, 1);
     IPAddress gateway(192, 168, 4, 1);
     IPAddress subnet(255, 255, 255, 0);
     WiFi.softAPConfig(local_ip, gateway, subnet);
 
-    // Derive SSID suffix from MAC
     uint8_t mac[6];
     WiFi.macAddress(mac);
     String suffix = String(mac[4], HEX) + String(mac[5], HEX);
     suffix.toUpperCase();
 
-    // Open network (no password) — captive portal friendly
     String apSsid = "PowerStrip-" + suffix;
     WiFi.softAP(apSsid.c_str(), NULL, 1, false, 4);
+
+    Serial.printf("WiFi: AP mode \"%s\" + periodic STA retry\n", apSsid.c_str());
+}
+
+void WifiManager::stopAp() {
+    if (!_apMode) return;
+    Serial.println(F("WiFi: STA connected — stopping AP"));
+    WiFi.softAPdisconnect(true);  // Disconnect and disable AP
+    _apMode = false;
 }
 
 String WifiManager::scanNetworks() {
@@ -125,6 +167,11 @@ String WifiManager::getIp() const {
 }
 
 int WifiManager::getRssi() const {
-    if (_apMode) return 0;
+    if (_apMode && WiFi.status() != WL_CONNECTED) return 0;
     return WiFi.RSSI();
+}
+
+String WifiManager::getSsid() const {
+    if (WiFi.status() == WL_CONNECTED) return WiFi.SSID();
+    return "";
 }

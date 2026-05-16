@@ -91,18 +91,23 @@ void loop() {
         portal->handleClient();
     }
 
+    // WiFi periodic STA retry (AP+STA concurrent mode)
+    wifi.tick();
+
     // NTP time sync
     ntp.tick();
 
-    // If NTP just synced, update scheduler + apply power-on behavior
+    // If NTP just synced, update scheduler + apply power-on + stop AP
     if (ntp.isSynced() && !scheduler.isTimeSynced()) {
         scheduler.setTimeSynced(true);
         Serial.println(F("Sched: Time synced — schedules activated"));
         relays.applyPowerOnBehavior();
+        // STA connected + time synced — no longer need AP
+        wifi.stopAp();
     }
 
     // Retry NTP if not synced — every 30 seconds
-    if (!wifi.isApMode() && !ntp.isSynced() && millis() - lastNtpRetry > NTP_RETRY_INTERVAL) {
+    if (wifi.isStaConnected() && !ntp.isSynced() && millis() - lastNtpRetry > NTP_RETRY_INTERVAL) {
         Serial.println(F("NTP: Retrying sync..."));
         ntp.request();
         lastNtpRetry = millis();
@@ -123,8 +128,8 @@ void loop() {
         }
     }
 
-    // LED status: Blink=disconnected, Off=connected+allOff, On=connected+anyOn
-    if (WiFi.status() != WL_CONNECTED) {
+    // LED status: Blink=no STA, Off=STA+allOff, On=STA+anyOn
+    if (!wifi.isStaConnected()) {
         led.setMode(LedController::SLOW_BLINK);
     } else {
         if (relays.anyOn()) {

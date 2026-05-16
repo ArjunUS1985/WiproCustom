@@ -6,52 +6,36 @@
 
 class WifiManager {
 public:
-    /**
-     * @brief Initialize WiFi: load creds from LittleFS, try STA, fallback to AP.
-     * @param forceAp  If true, skip STA and go straight to AP mode.
-     */
     void begin(bool forceAp = false);
 
     /**
-     * @brief Save WiFi credentials to LittleFS and reboot.
+     * @brief Call in loop() — retries STA connection if in AP+STA mode.
      */
+    void tick();
+
     void saveCredentials(const String& ssid, const String& pass);
-
-    /**
-     * @brief Clear stored credentials from LittleFS.
-     */
     void clearCredentials();
-
-    /**
-     * @brief Check if WiFi credentials are stored.
-     */
     bool hasCredentials();
-
-    /**
-     * @brief Perform a WiFi scan. Returns JSON string of networks.
-     */
     String scanNetworks();
 
-    /**
-     * @brief Get current WiFi mode.
-     */
     bool isApMode() const { return _apMode; }
+    bool isStaConnected() const;
 
-    /**
-     * @brief Get IP address as string.
-     */
     String getIp() const;
+    int getRssi() const;
+    String getSsid() const;
 
     /**
-     * @brief Get RSSI.
+     * @brief Stop AP mode once STA + time sync is complete.
      */
-    int getRssi() const;
+    void stopAp();
 
 private:
     bool _apMode = false;
+    unsigned long _lastStaRetry = 0;
 
     bool loadCredentials(String& ssid, String& pass);
-    void enterApMode();
+    void enterApMode();       // AP + STA concurrent
     bool connectSta(const String& ssid, const String& pass);
 };
 
