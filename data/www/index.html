@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Power Strip Control</title>
+    <title>Smart Strip</title>
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>⚡ Power Strip</h1>
+            <h1>⚡ Smart Strip</h1>
             <div class="status-bar">
                 <span id="wifiStatus" class="badge">Connecting...</span>
                 <span id="ipAddress" class="badge">--</span>
@@ -65,9 +65,9 @@
         <section class="wifi-config">
             <div class="card-header" id="wifiCardHeader">
                 <h2>🌐 WiFi Configuration</h2>
-                <span class="collapse-icon open" id="wifiCollapseIcon">▼</span>
+                <span class="collapse-icon" id="wifiCollapseIcon">▼</span>
             </div>
-            <div class="card-body" id="wifiCardBody">
+            <div class="card-body collapsed" id="wifiCardBody">
                 <div class="form-group">
                     <label for="scanResults">Available Networks</label>
                     <button id="btnScan" class="btn btn-secondary">Scan</button>
@@ -86,6 +86,10 @@
             </div>
         </section>
 
+        <section>
+            <button id="btnRestart" class="btn btn-secondary" style="margin-top:0">🔄 Restart Device</button>
+        </section>
+
         <section class="ota">
             <h2>Firmware Update (OTA)</h2>
             <p>Select a <code>.uf2</code> firmware file to upload.</p>
@@ -95,8 +99,16 @@
             <p id="otaStatus"></p>
         </section>
 
+        <div id="powerOnModal" class="modal-overlay" style="display:none">
+            <div class="modal-box">
+                <h3>⚙ <span id="powerOnTitle">Switch</span></h3>
+                <div id="powerOnOptions"></div>
+                <button class="btn btn-secondary modal-close" id="btnPowerOnClose">Close</button>
+            </div>
+        </div>
         <footer>
-            <p>BK7231T Power Strip &mdash; LibreTiny + PlatformIO</p>
+            <p><span id="localTime">--:--</span> &mdash; Smart Strip</p>
+            <p style="font-size:0.7rem;color:#555;margin-top:4px">Developed by Arjun Bhattacharjee</p>
         </footer>
     </div>
     <script src="/script.js"></script>

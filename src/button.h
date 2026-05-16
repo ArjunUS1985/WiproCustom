@@ -4,6 +4,11 @@
 #include <Arduino.h>
 #include "pins.h"
 
+enum ButtonEvent : uint8_t {
+    BUTTON_NONE,
+    BUTTON_LONG_HOLD  // Held for 5s+ → reboot
+};
+
 class ButtonHandler {
 public:
     /**
@@ -19,19 +24,21 @@ public:
     void begin();
 
     /**
-     * @brief Poll button state in loop(). Returns true when a toggle press is detected.
+     * @brief Poll button state in loop().
+     * @return ButtonEvent: NONE or LONG_HOLD (held 5s+ → reboot)
      */
-    bool poll();
+    ButtonEvent poll();
 
 private:
     enum State {
         IDLE,
         DEBOUNCE,
-        PRESSED,
+        PRESSED,       // Waiting for 5s hold
         RELEASED
     };
 
     State _state = IDLE;
+    unsigned long _pressStart = 0;
     unsigned long _lastChange = 0;
 };
 

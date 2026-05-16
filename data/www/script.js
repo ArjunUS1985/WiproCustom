@@ -33,8 +33,16 @@ function updateStatus(data) {
     // IP
     document.getElementById('ipAddress').textContent = data.ip;
 
+    // Local time
+    if (data.local_time) {
+        document.getElementById('localTime').textContent = data.local_time;
+    }
+
     // Store switch names
     switchNames = data.names || ['Switch 1', 'Switch 2', 'Switch 3', 'Switch 4'];
+
+    // Store power-on values
+    if (data.powerOn) powerOnVals = data.powerOn;
 
     // Relays
     const list = document.getElementById('relayList');
@@ -45,9 +53,10 @@ function updateStatus(data) {
         div.innerHTML = `
             <div class="relay-left">
                 <span class="switch-name" data-idx="${i}">${switchNames[i] || 'Switch ' + (i + 1)}</span>
+                <button class="btn-gear" data-idx="${i}">⚙</button>
             </div>
             <div class="relay-controls">
-                <button class="btn-sched" data-idx="${i}">⏱ Schedule</button>
+                <button class="btn-sched" data-idx="${i}">⏱</button>
                 <label class="toggle">
                     <input type="checkbox" ${state ? 'checked' : ''} data-idx="${i}">
                     <span class="slider"></span>
@@ -62,42 +71,31 @@ function updateStatus(data) {
             setRelay(i, checkbox.checked ? 1 : 0);
         });
 
-        // Bind name edit
+        // Bind name edit (prompt popup)
         const nameEl = div.querySelector('.switch-name');
-        nameEl.addEventListener('click', () => startEditName(i, nameEl));
-        nameEl.addEventListener('blur', () => finishEditName(i, nameEl));
-        nameEl.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') { nameEl.blur(); }
-            if (e.key === 'Escape') { cancelEditName(i, nameEl); }
-        });
+        nameEl.addEventListener('click', () => editName(i));
 
         // Bind schedule button
         div.querySelector('.btn-sched').addEventListener('click', () => {
             openSchedule(i);
         });
+
+        // Bind gear (power-on settings)
+        div.querySelector('.btn-gear').addEventListener('click', () => {
+            openPowerOn(i);
+        });
     });
 }
 
-// --- Name editing ---
-function startEditName(idx, el) {
-    el.contentEditable = 'true';
-    el.classList.add('editing');
-    // Select all text
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    el.focus();
-}
-
-async function finishEditName(idx, el) {
-    el.contentEditable = 'false';
-    el.classList.remove('editing');
-    const newName = el.textContent.trim();
-    if (!newName || newName === switchNames[idx]) return;
-
-    switchNames[idx] = newName;
+// --- Name editing via popup ---
+async function editName(idx) {
+    const nn = prompt('Rename switch:', switchNames[idx]);
+    if (!nn || !nn.trim() || nn.trim() === switchNames[idx]) return;
+    switchNames[idx] = nn.trim();
+    // Update all visible labels
+    document.querySelectorAll('.switch-name').forEach((el, i) => {
+        if (parseInt(el.dataset.idx) === idx) el.textContent = switchNames[idx];
+    });
     try {
         await fetch(`${API_BASE}/api/names`, {
             method: 'POST',
@@ -107,12 +105,6 @@ async function finishEditName(idx, el) {
     } catch (e) {
         console.error('Failed to save name');
     }
-}
-
-function cancelEditName(idx, el) {
-    el.contentEditable = 'false';
-    el.classList.remove('editing');
-    el.textContent = switchNames[idx];
 }
 
 // --- Relay control ---
@@ -388,7 +380,7 @@ function closeSchedule() {
 }
 
 // --- WiFi Collapse ---
-let wifiCollapsed = false;
+let wifiCollapsed = true;
 
 function toggleWifiCollapse() {
     wifiCollapsed = !wifiCollapsed;
@@ -435,6 +427,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // Restart
+    document.getElementById('btnRestart').addEventListener('click', () => {
+        if (confirm('Restart device?')) {
+            fetch(`${API_BASE}/api/restart`, { method: 'POST' }).catch(e => {});
+            document.getElementById('wifiStatus').textContent = 'Restarting...';
+        }
+    });
+
     // OTA
     document.getElementById('btnOta').addEventListener('click', startOta);
 
@@ -443,7 +443,55 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('wifiSsid').value = this.value;
     });
 
+    // Power-on modal close
+    document.getElementById('btnPowerOnClose').addEventListener('click', () => {
+        document.getElementById('powerOnModal').style.display = 'none';
+    });
+
     // Start status polling
     fetchStatus();
     setInterval(fetchStatus, 2000);
 });
+
+// --- Power-on settings ---
+let powerOnVals = [0, 0, 0, 0];
+const PO_LABELS = ['Off', 'On', 'Last State'];
+const PO_DESC = ['Always start turned off', 'Always start turned on', 'Restore state before power loss'];
+let poIdx = 0;
+
+function openPowerOn(i) {
+    poIdx = i;
+    document.getElementById('powerOnTitle').textContent = 'Power On Behavior - ' + (switchNames[i] || ('Switch ' + (i + 1)));
+    renderPo();
+    document.getElementById('powerOnModal').style.display = 'flex';
+}
+
+function renderPo() {
+    const sel = powerOnVals[poIdx] || 0;
+    const c = document.getElementById('powerOnOptions');
+    c.innerHTML = '';
+    for (let v = 0; v < 3; v++) {
+        const r = document.createElement('div');
+        r.className = 'poweron-option' + (v === sel ? ' selected' : '');
+        r.innerHTML = `
+            <input type="radio" name="po" value="${v}" ${v === sel ? 'checked' : ''} id="po${v}">
+            <label for="po${v}">${PO_LABELS[v]}<span class="poweron-desc">${PO_DESC[v]}</span></label>
+        `;
+        c.appendChild(r);
+        r.querySelector('input').addEventListener('change', () => setPo(poIdx, v));
+    }
+}
+
+async function setPo(idx, val) {
+    powerOnVals[idx] = val;
+    try {
+        await fetch(`${API_BASE}/api/poweron`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(powerOnVals)
+        });
+        renderPo();
+    } catch (e) {
+        console.error('Failed to save power-on setting');
+    }
+}

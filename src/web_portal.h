@@ -53,6 +53,10 @@ private:
     void handleUpdateSchedule();
     void handleDeleteSchedule();
     void handleCheckDuplicate();
+
+    // --- Power-on behavior ---
+    void handleGetPowerOn();
+    void handleSetPowerOn();
 };
 
 #endif // WEB_PORTAL_H

@@ -2,7 +2,7 @@
 
 void LedController::begin() {
     pinMode(LED_PIN, OUTPUT);
-    digitalWrite(LED_PIN, LOW);  // LED off by default (active-low assumption)
+    digitalWrite(LED_PIN, HIGH);  // Active-LOW: HIGH = off
     _mode = OFF;
     _lastToggle = 0;
 }
@@ -11,17 +11,16 @@ void LedController::setMode(BlinkMode mode) {
     if (_mode == mode) return;
     _mode = mode;
     updateInterval();
-    // Reset so next tick applies immediately
     _lastToggle = 0;
 }
 
 void LedController::tick() {
     if (_mode == OFF) {
-        digitalWrite(LED_PIN, LOW);
+        digitalWrite(LED_PIN, HIGH);  // Active-LOW: HIGH = off
         return;
     }
     if (_mode == ON) {
-        digitalWrite(LED_PIN, HIGH);
+        digitalWrite(LED_PIN, LOW);   // Active-LOW: LOW = on
         return;
     }
 

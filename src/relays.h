@@ -7,6 +7,13 @@
 #define SWITCH_NAME_MAX_LEN 24
 #define DEFAULT_SWITCH_NAMES {"Switch 1", "Switch 2", "Switch 3", "Switch 4"}
 
+// Power-on behavior per channel
+enum PowerOnBehavior : uint8_t {
+    POWER_ON_OFF       = 0,   // Always off after power-up
+    POWER_ON_ON        = 1,   // Always on after power-up
+    POWER_ON_LAST      = 2    // Restore previous state
+};
+
 class RelayController {
 public:
     void begin();
@@ -17,6 +24,7 @@ public:
 
     bool getRelay(uint8_t index) const;
     const bool* getAll() const;
+    bool anyOn() const;
 
     // Switch name management
     const char* getName(uint8_t index) const;
@@ -24,9 +32,23 @@ public:
     void loadNames();
     void saveNames();
 
+    // Power-on behavior
+    PowerOnBehavior getPowerOn(uint8_t index) const;
+    void setPowerOn(uint8_t index, PowerOnBehavior behavior);
+    void loadPowerOn();
+    void savePowerOn();
+
+    // Save last known state (for LAST restore)
+    void flushState();
+
+    // Apply power-on behavior (call after time sync)
+    void applyPowerOnBehavior();
+
 private:
     bool _relays[NUM_RELAYS] = { false };
     char _names[NUM_RELAYS][SWITCH_NAME_MAX_LEN];
+    PowerOnBehavior _powerOn[NUM_RELAYS];
+    bool _behaviorApplied;
 };
 
 #endif // RELAYS_H

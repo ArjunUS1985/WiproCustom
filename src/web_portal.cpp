@@ -14,7 +14,7 @@ static const char INDEX_HTML[] PROGMEM = R"=====(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Power Strip Control</title>
+<title>Smart Strip</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#1a1a2e;color:#eee;min-height:100vh;display:flex;justify-content:center;padding:20px}
@@ -35,6 +35,8 @@ section h2{font-size:1.1rem;margin-bottom:14px;color:#e94560}
 .btn-sched{background:0;border:1px solid #0f3460;color:#aaa;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.8rem;white-space:nowrap}
 .btn-sched:hover{border-color:#e94560;color:#e94560}
 .btn-sched.active{border-color:#e94560;color:#e94560;background:rgba(233,69,96,.1)}
+.btn-gear{background:0;border:none;color:#666;cursor:pointer;font-size:1rem;padding:2px 4px;transition:color .2s}
+.btn-gear:hover{color:#e94560}
 .toggle{position:relative;width:64px;height:32px;cursor:pointer;flex-shrink:0}
 .toggle input{display:none}
 .slider{position:absolute;inset:0;background:#555;border-radius:32px;transition:.3s;box-shadow:inset 0 2px 4px rgba(0,0,0,.3)}
@@ -84,6 +86,16 @@ section h2{font-size:1.1rem;margin-bottom:14px;color:#e94560}
 .sched-error{color:#e74c3c;font-size:.8rem;margin-top:6px;display:none}
 .sched-error.show{display:block}
 .section-divider{border:none;border-top:1px solid #0f3460;margin:12px 0}
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal-box{background:#16213e;border-radius:12px;padding:24px;max-width:340px;width:90%}
+.modal-box h3{color:#e94560;margin-bottom:16px;font-size:1.1rem}
+.poweron-option{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px;border-radius:8px;cursor:pointer;border:1px solid #0f3460;transition:all .2s}
+.poweron-option:hover{border-color:#e94560;background:rgba(233,69,96,.08)}
+.poweron-option.selected{border-color:#e94560;background:rgba(233,69,96,.15)}
+.poweron-option input[type=radio]{accent-color:#e94560}
+.poweron-option label{flex:1;cursor:pointer;font-size:.9rem}
+.poweron-desc{display:block;font-size:.75rem;color:#888;margin-top:2px}
+.modal-close{width:100%;margin-top:12px}
 .ota input[type=file]{display:block;margin-bottom:10px;color:#eee}
 #btnOta{width:100%;margin-bottom:10px}
 .progress-bar{width:100%;height:8px;background:#0f3460;border-radius:4px;overflow:hidden;margin-bottom:8px;display:none}
@@ -95,22 +107,22 @@ footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 </head>
 <body>
 <div class=container>
-<header><h1>⚡ Power Strip</h1><div class=status-bar><span id=wifiStatus class=badge>Connecting...</span><span id=ipAddress class=badge>--</span></div></header>
+<header><h1>⚡ Smart Strip</h1><div class=status-bar><span id=wifiStatus class=badge>Connecting...</span><span id=ipAddress class=badge>--</span></div></header>
 <section class=relays><h2>Switches</h2><div id=relayList></div><div class=relay-actions><button id=btnAllOn class="btn btn-primary">All On</button><button id=btnAllOff class="btn btn-danger">All Off</button></div></section>
 <section id=scheduleSection class=schedule-section style=display:none><h2>Schedule: <span id=schedSwitchName></span></h2><div id=scheduleList class=schedule-list></div><div class=schedule-form><div class=form-row><div><label>Action</label><select id=schedAction><option value=1>Turn ON</option><option value=0>Turn OFF</option></select></div><div><label>Time</label><input type=time id=schedTime value=08:00></div></div><div class=form-row><label>Days of Week</label><div class=day-grid id=schedDays><button class=day-btn data-day=1>Mo</button><button class=day-btn data-day=2>Tu</button><button class=day-btn data-day=3>We</button><button class=day-btn data-day=4>Th</button><button class=day-btn data-day=5>Fr</button><button class=day-btn data-day=6>Sa</button><button class=day-btn data-day=7>Su</button></div></div><p id=schedError class=sched-error></p><div class=form-actions><button id=btnSchedAdd class="btn btn-primary">Add Event</button><button id=btnSchedCancel class="btn btn-secondary">Cancel</button></div></div></section>
-<section class=wifi-config><div class=card-header id=wifiCardHeader><h2>🌐 WiFi Configuration</h2><span class="collapse-icon open" id=wifiCollapseIcon>▼</span></div><div class=card-body id=wifiCardBody><div class=form-group><label>Available Networks</label><button id=btnScan class="btn btn-secondary">Scan</button><select id=scanResults></select></div><div class=form-group><label for=wifiSsid>SSID</label><input type=text id=wifiSsid placeholder="Enter SSID"></div><div class=form-group><label for=wifiPass>Password</label><input type=password id=wifiPass placeholder="Enter password"></div><button id=btnSaveWifi class="btn btn-primary">Save & Reboot</button><button id=btnResetWifi class="btn btn-danger">Reset WiFi</button></div></section>
-<section class=ota><h2>Firmware Update (OTA)</h2><p>Select a <code>.uf2</code> firmware file to upload.</p><input type=file id=otaFile accept=.uf2,.bin><button id=btnOta class="btn btn-warning">Upload Firmware</button><div id=otaProgress class=progress-bar><div id=otaBar></div></div><p id=otaStatus></p></section>
-<footer><p>BK7231T Power Strip &mdash; LibreTiny + PlatformIO</p></footer>
+<section class=wifi-config><div class=card-header id=wifiCardHeader><h2>🌐 WiFi Configuration</h2><span class=collapse-icon id=wifiCollapseIcon>▼</span></div><div class="card-body collapsed" id=wifiCardBody><div class=form-group><label>Available Networks</label><button id=btnScan class="btn btn-secondary">Scan</button><select id=scanResults></select></div><div class=form-group><label for=wifiSsid>SSID</label><input type=text id=wifiSsid placeholder="Enter SSID"></div><div class=form-group><label for=wifiPass>Password</label><input type=password id=wifiPass placeholder="Enter password"></div><button id=btnSaveWifi class="btn btn-primary">Save & Reboot</button><button id=btnResetWifi class="btn btn-danger">Reset WiFi</button></div></section>
+<section class=ota><h2>Firmware Update (OTA)</h2><p>Select a <code>.uf2</code> firmware file to upload.</p><input type=file id=otaFile accept=.uf2,.bin><button id=btnOta class="btn btn-warning">Upload Firmware</button><div id=otaProgress class=progress-bar><div id=otaBar></div></div><p id=otaStatus></p></section><section><button id=btnRestart class="btn btn-secondary" style=margin-top:0>🔄 Restart Device</button></section>
+<div id=powerOnModal class=modal-overlay style=display:none><div class=modal-box><h3>⚙ <span id=powerOnTitle>Switch</span></h3><div id=powerOnOptions></div><button class="btn btn-secondary modal-close" id=btnPowerOnClose>Close</button></div></div>
+<footer><p><span id=localTime>--:--</span> &mdash; Smart Strip</p><p style=font-size:.7rem;color:#555;margin-top:4px>Developed by Arjun Bhattacharjee</p></footer>
 </div>
 <script>
-const API='';let swNames=[],edSched=-1,selDays=0;
+const API='';let swNames=[],powerOnVals=[],edSched=-1,selDays=0;
 async function fetchStatus(){try{const r=await fetch(API+'/api/status');const d=await r.json();updSt(d)}catch(e){document.getElementById('wifiStatus').textContent='Offline'}}
 function updSt(d){const w=document.getElementById('wifiStatus');if(d.wifi==='ap'){w.textContent='🔓 AP Mode';w.style.color='#e67e22'}else{w.textContent='📶 Connected ('+d.rssi+' dBm)';w.style.color='#2ecc71'}
-document.getElementById('ipAddress').textContent=d.ip;swNames=d.names||['Switch 1','Switch 2','Switch 3','Switch 4'];const list=document.getElementById('relayList');list.innerHTML='';d.relays.forEach((s,i)=>{const div=document.createElement('div');div.className='relay-item';div.innerHTML='<div class=relay-left><span class=switch-name data-idx="'+i+'">'+(swNames[i]||'Switch '+(i+1))+'</span></div><div class=relay-controls><button class=btn-sched data-idx="'+i+'">⏱ Schedule</button><label class=toggle><input type=checkbox'+(s?' checked':'')+' data-idx="'+i+'"><span class=slider></span></label></div>';list.appendChild(div);div.querySelector('input').addEventListener('change',function(){setRelay(i,this.checked?1:0)})
-const ne=div.querySelector('.switch-name');ne.addEventListener('click',function(){ne.contentEditable='true';ne.classList.add('editing');const r=document.createRange();r.selectNodeContents(ne);const s=window.getSelection();s.removeAllRanges();s.addRange(r);ne.focus()})
-ne.addEventListener('blur',function(){ne.contentEditable='false';ne.classList.remove('editing');const nn=ne.textContent.trim();if(!nn||nn===swNames[i])return;swNames[i]=nn;fetch(API+'/api/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:swNames})}).catch(e=>{})})
-ne.addEventListener('keydown',function(e){if(e.key==='Enter')ne.blur();if(e.key==='Escape'){ne.contentEditable='false';ne.classList.remove('editing');ne.textContent=swNames[i]}})
-div.querySelector('.btn-sched').addEventListener('click',function(){openSched(i)})})}
+document.getElementById('ipAddress').textContent=d.ip;if(d.local_time)document.getElementById('localTime').textContent=d.local_time;swNames=d.names||['Switch 1','Switch 2','Switch 3','Switch 4'];powerOnVals=d.powerOn||[0,0,0,0];const list=document.getElementById('relayList');list.innerHTML='';d.relays.forEach((s,i)=>{const div=document.createElement('div');div.className='relay-item';div.innerHTML='<div class=relay-left><span class=switch-name data-idx="'+i+'">'+(swNames[i]||'Switch '+(i+1))+'</span><button class=btn-gear data-idx="'+i+'">⚙</button></div><div class=relay-controls><button class=btn-sched data-idx="'+i+'">⏱</button><label class=toggle><input type=checkbox'+(s?' checked':'')+' data-idx="'+i+'"><span class=slider></span></label></div>';list.appendChild(div);div.querySelector('input').addEventListener('change',function(){setRelay(i,this.checked?1:0)})
+const ne=div.querySelector('.switch-name');ne.addEventListener('click',function(){const nn=prompt('Rename switch:',swNames[i]);if(nn&&nn.trim()&&nn.trim()!==swNames[i]){swNames[i]=nn.trim();ne.textContent=swNames[i];fetch(API+'/api/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:swNames})}).catch(e=>{})}})
+div.querySelector('.btn-sched').addEventListener('click',function(){openSched(i)})
+div.querySelector('.btn-gear').addEventListener('click',function(){openPowerOn(i)})})}
 async function setRelay(id,state){await fetch(API+'/api/relay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,state})})}
 async function setAll(state){await fetch(API+'/api/all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:state?1:0})});fetchStatus()}
 async function scanWifi(){const sel=document.getElementById('scanResults');sel.innerHTML='<option>Scanning...</option>';try{const r=await fetch(API+'/api/wifi/scan');const n=await r.json();sel.innerHTML='';n.forEach(net=>{const o=document.createElement('option');o.value=net.ssid;o.textContent=net.ssid+' ('+net.rssi+' dBm)';sel.appendChild(o)});if(n.length===0)sel.innerHTML='<option>No networks found</option>'}catch(e){sel.innerHTML='<option>Scan failed</option>'}}
@@ -133,7 +145,12 @@ async function addSched(){if(edSched<0)return;const a=parseInt(document.getEleme
 try{const cr=await fetch(API+'/api/schedule/chk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({relay:edSched,hour:hr,min:mn})});const cd=await cr.json();if(cd.duplicate){el.textContent='Another event at same time for this switch';el.classList.add('show');return}}catch(e){}
 el.classList.remove('show');try{await fetch(API+'/api/schedules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({relay:edSched,on:a===1,hour:hr,min:mn,days:selDays})});loadScheds(edSched)}catch(e){el.textContent='Failed to add event';el.classList.add('show')}}
 function closeSched(){edSched=-1;document.getElementById('scheduleSection').style.display='none'}
-let wifiCollapsed=false;function toggleWifi(){wifiCollapsed=!wifiCollapsed;const b=document.getElementById('wifiCardBody');const i=document.getElementById('wifiCollapseIcon');if(wifiCollapsed){b.classList.add('collapsed');i.classList.remove('open')}else{b.classList.remove('collapsed');i.classList.add('open')}}
+let wifiCollapsed=true;function toggleWifi(){wifiCollapsed=!wifiCollapsed;const b=document.getElementById('wifiCardBody');const i=document.getElementById('wifiCollapseIcon');if(wifiCollapsed){b.classList.add('collapsed');i.classList.remove('open')}else{b.classList.remove('collapsed');i.classList.add('open')}}
+const PO_LABELS=['Off','On','Last State'];const PO_DESC=['Always start turned off','Always start turned on','Restore state before power loss'];let poIdx=0;
+function openPowerOn(i){poIdx=i;document.getElementById('powerOnTitle').textContent='Power On Behavior - '+(swNames[i]||('Switch '+(i+1)));renderPo();document.getElementById('powerOnModal').style.display='flex'}
+function renderPo(){const sel=powerOnVals[poIdx]||0;const c=document.getElementById('powerOnOptions');c.innerHTML='';for(let v=0;v<3;v++){const r=document.createElement('div');r.className='poweron-option'+(v===sel?' selected':'');r.innerHTML='<input type=radio name=po value='+v+(v===sel?' checked':'')+' id=po'+v+'><label for=po'+v+'>'+PO_LABELS[v]+'<span class=poweron-desc>'+PO_DESC[v]+'</span></label>';c.appendChild(r);r.querySelector('input').addEventListener('change',function(){setPo(poIdx,v)})}}
+async function setPo(idx,val){powerOnVals[idx]=val;try{await fetch(API+'/api/poweron',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(powerOnVals)});renderPo()}catch(e){}}
+document.getElementById('btnPowerOnClose').addEventListener('click',function(){document.getElementById('powerOnModal').style.display='none'})
 document.addEventListener('DOMContentLoaded',function(){document.getElementById('btnAllOn').addEventListener('click',function(){setAll(true)})
 document.getElementById('btnAllOff').addEventListener('click',function(){setAll(false)})
 document.getElementById('btnScan').addEventListener('click',scanWifi)
@@ -144,6 +161,7 @@ document.getElementById('btnSchedAdd').addEventListener('click',addSched)
 document.getElementById('btnSchedCancel').addEventListener('click',closeSched)
 document.querySelectorAll('.day-btn').forEach(function(b){b.addEventListener('click',function(){const d=parseInt(b.dataset.day);if(selDays&dayB(d)){selDays&=~dayB(d);b.classList.remove('active')}else{selDays|=dayB(d);b.classList.add('active')}})})
 document.getElementById('btnOta').addEventListener('click',startOta)
+document.getElementById('btnRestart').addEventListener('click',function(){if(confirm('Restart device?')){fetch(API+'/api/restart',{method:'POST'}).catch(e=>{});document.getElementById('wifiStatus').textContent='Restarting...'}})
 document.getElementById('scanResults').addEventListener('change',function(){document.getElementById('wifiSsid').value=this.value})
 fetchStatus();setInterval(fetchStatus,2000)})
 </script>
@@ -186,6 +204,10 @@ void WebPortal::begin() {
     _server.on("/api/schedule/del", HTTP_POST, [this]() { handleDeleteSchedule(); });
     _server.on("/api/schedule/chk", HTTP_POST, [this]() { handleCheckDuplicate(); });
 
+    // --- Power-on behavior ---
+    _server.on("/api/poweron", HTTP_GET,  [this]() { handleGetPowerOn(); });
+    _server.on("/api/poweron", HTTP_POST, [this]() { handleSetPowerOn(); });
+
     // --- OTA ---
     _server.on("/api/ota", HTTP_POST,
         [this]() { handleOtaUpload(); },
@@ -193,6 +215,13 @@ void WebPortal::begin() {
     );
 
     // --- Static files (catch-all) ---
+    _server.on("/api/restart", HTTP_POST, [this]() {
+        _server.send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
+        _server.enableDelay(false);
+        delay(500);
+        ESP.restart();
+    });
+
     _server.onNotFound([this]() { handleNotFound(); });
 
     _server.begin();
@@ -234,9 +263,21 @@ void WebPortal::handleStatus() {
         json += "\"" + String(_relays.getName(i)) + "\"";
     }
     json += "],";
+    json += "\"powerOn\":[";
+    for (int i = 0; i < NUM_RELAYS; i++) {
+        if (i > 0) json += ",";
+        json += String((int)_relays.getPowerOn(i));
+    }
+    json += "],";
     json += "\"wifi\":\"" + String(_wifi.isApMode() ? "ap" : "connected") + "\",";
     json += "\"rssi\":" + String(_wifi.getRssi()) + ",";
-    json += "\"ip\":\"" + _wifi.getIp() + "\"";
+    json += "\"ip\":\"" + _wifi.getIp() + "\",";
+    json += "\"time_synced\":" + String(_scheduler.isTimeSynced() ? "true" : "false") + ",";
+    // Format local time as HH:MM
+    char timeBuf[6];
+    snprintf(timeBuf, sizeof(timeBuf), "%02u:%02u",
+             _scheduler.getLastHour(), _scheduler.getLastMinute());
+    json += "\"local_time\":\"" + String(timeBuf) + "\"";
     json += "}";
     _server.send(200, "application/json", json);
 }
@@ -680,6 +721,62 @@ void WebPortal::handleCheckDuplicate() {
 
     bool dup = _scheduler.hasDuplicate((uint8_t)relay, (uint8_t)hour, (uint8_t)min, (int8_t)excludeId);
     _server.send(200, "application/json", "{\"duplicate\":" + String(dup ? "true" : "false") + "}");
+}
+
+// ============================================================
+// Power-on behavior — per-channel startup state
+// ============================================================
+
+void WebPortal::handleGetPowerOn() {
+    String json = "[";
+    for (int i = 0; i < NUM_RELAYS; i++) {
+        if (i > 0) json += ",";
+        json += String((int)_relays.getPowerOn(i));
+    }
+    json += "]";
+    _server.send(200, "application/json", json);
+}
+
+void WebPortal::handleSetPowerOn() {
+    if (!_server.hasArg("plain")) {
+        _server.send(400, "application/json", "{\"error\":\"missing body\"}");
+        return;
+    }
+
+    String body = _server.arg("plain");
+    // Expected: [1,0,2,0] or {"0":1,"1":0,"2":2,"3":0}
+    int arrStart = body.indexOf('[');
+    if (arrStart >= 0) {
+        int arrEnd = body.indexOf(']');
+        if (arrEnd < 0) { _server.send(400, "application/json", "{\"error\":\"invalid\"}"); return; }
+        String arr = body.substring(arrStart + 1, arrEnd);
+        int idx = 0;
+        int pos = 0;
+        while (pos < (int)arr.length() && idx < NUM_RELAYS) {
+            while (pos < (int)arr.length() && (arr[pos] == ' ' || arr[pos] == ',')) pos++;
+            if (pos >= (int)arr.length()) break;
+            int val = arr.substring(pos).toInt();
+            _relays.setPowerOn((uint8_t)idx, (PowerOnBehavior)val);
+            idx++;
+            // Skip digits
+            while (pos < (int)arr.length() && (arr[pos] >= '0' && arr[pos] <= '9')) pos++;
+        }
+        _server.send(200, "application/json", "{\"ok\":true}");
+    } else {
+        // Object format: {"0":1,"1":0,...}
+        for (int i = 0; i < NUM_RELAYS; i++) {
+            String key = "\"" + String(i) + "\"";
+            int ki = body.indexOf(key);
+            if (ki >= 0) {
+                int colon = body.indexOf(':', ki + key.length());
+                int end = body.indexOf(',', colon);
+                if (end < 0) end = body.indexOf('}', colon);
+                int val = body.substring(colon + 1, end).toInt();
+                _relays.setPowerOn((uint8_t)i, (PowerOnBehavior)val);
+            }
+        }
+        _server.send(200, "application/json", "{\"ok\":true}");
+    }
 }
 
 // ============================================================

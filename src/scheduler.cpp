@@ -5,7 +5,8 @@
 #define SCHED_FLASH_OFFSET (800 * 1024)  // 0xC8000
 #define SCHED_MAGIC 0x53434831  // "SCH1"
 
-Scheduler::Scheduler() : _count(0), _lastMinute(-1), _lastTickMs(0), _onEvent(nullptr) {
+Scheduler::Scheduler() : _count(0), _lastFiredMinute(-1), _timeSynced(false),
+    _lastHour(0), _lastMinute(0), _lastWeekday(0), _onEvent(nullptr) {
     memset(_events, 0, sizeof(_events));
 }
 
@@ -161,29 +162,32 @@ const ScheduleEvent* Scheduler::getEvent(uint8_t id) const {
     return nullptr;
 }
 
-void Scheduler::tick(unsigned long now) {
-    if (!_onEvent) return;
+void Scheduler::tick(uint8_t hour, uint8_t minute, uint8_t weekday) {
+    // Store last known time for display
+    _lastHour = hour;
+    _lastMinute = minute;
+    _lastWeekday = weekday;
 
-    // Check every 30 seconds
-    if (now - _lastTickMs < 30000) return;
-    _lastTickMs = now;
+    if (!_onEvent || !_timeSynced) return;
 
-    // Get current time components
-    // On BK7231T without RTC, we derive time from uptime
-    // For a proper clock, NTP sync would be needed.
-    // For now, this is a placeholder that logs intent.
-    // A real implementation needs time sync (WiFi + NTP).
+    // Calculate the minute-of-day as a unique ID for this minute
+    int currentMinute = hour * 60 + minute;
 
-    // Since we don't have wall clock time without NTP,
-    // the schedule events store time-of-day but need
-    // a time source to trigger correctly.
-    //
-    // Placeholder: if time were available, we'd check:
-    //   for (int i = 0; i < _count; i++) {
-    //       if (_events[i].enabled && hour == _events[i].hour && minute == _events[i].minute) {
-    //           if (_events[i].days & (1 << weekday)) {
-    //               _onEvent(_events[i].relayIdx, _events[i].turnOn);
-    //           }
-    //       }
-    //   }
+    // Only fire once per minute
+    if (currentMinute == _lastFiredMinute) return;
+    _lastFiredMinute = currentMinute;
+
+    // Check each event
+    for (int i = 0; i < _count; i++) {
+        const ScheduleEvent& ev = _events[i];
+        if (!ev.enabled) continue;
+        if (ev.hour != hour || ev.minute != minute) continue;
+
+        // Check if today matches (weekday is 1=Mon...7=Sun, bitmask bit0=Mon...bit6=Sun)
+        uint8_t dayBit = (1 << (weekday - 1));
+        if (!(ev.days & dayBit)) continue;
+
+        // Fire!
+        _onEvent(ev.relayIdx, ev.turnOn);
+    }
 }

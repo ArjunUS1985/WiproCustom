@@ -35,7 +35,7 @@ public:
 
     void begin();
 
-    // Load/save schedules from LittleFS
+    // Load/save schedules from flash
     bool load();
     void save();
 
@@ -48,21 +48,32 @@ public:
     // Check for duplicate (same relay+hour+minute) — returns true if exists
     bool hasDuplicate(uint8_t relayIdx, uint8_t hour, uint8_t minute, int8_t excludeId = -1);
 
-    // Call in loop() — checks if any event should fire
-    void tick(unsigned long now);
+    // Call in loop() with current IST hour/minute/weekday
+    // Schedules won't fire until timeSynced is set to true
+    void tick(uint8_t hour, uint8_t minute, uint8_t weekday);
+
+    // Mark time as synced/available
+    void setTimeSynced(bool synced) { _timeSynced = synced; }
+    bool isTimeSynced() const { return _timeSynced; }
 
     // Getters
     int getEventCount() const { return _count; }
     const ScheduleEvent* getEvents() const { return _events; }
-
-    // Get event by id, returns nullptr if not found
     const ScheduleEvent* getEvent(uint8_t id) const;
+
+    // Last known time (set by tick(), used by web portal for display)
+    uint8_t getLastHour() const { return _lastHour; }
+    uint8_t getLastMinute() const { return _lastMinute; }
+    uint8_t getLastWeekday() const { return _lastWeekday; }
 
 private:
     ScheduleEvent _events[MAX_SCHED_EVENTS];
     int _count;
-    int _lastMinute;    // Track last checked minute to avoid re-firing
-    unsigned long _lastTickMs;
+    int _lastFiredMinute;  // Track which minute events were last checked
+    bool _timeSynced;
+    uint8_t _lastHour;
+    uint8_t _lastMinute;
+    uint8_t _lastWeekday;
 
     // Callback — set externally
     void (*_onEvent)(uint8_t relayIdx, bool turnOn);
