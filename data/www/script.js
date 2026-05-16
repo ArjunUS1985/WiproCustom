@@ -15,6 +15,10 @@ async function fetchStatus() {
     }
 }
 
+let switchNames = [];
+let editingSchedRelay = -1;
+let selectedDays = 0;
+
 function updateStatus(data) {
     // WiFi badge
     const wifiBadge = document.getElementById('wifiStatus');
@@ -29,19 +33,26 @@ function updateStatus(data) {
     // IP
     document.getElementById('ipAddress').textContent = data.ip;
 
+    // Store switch names
+    switchNames = data.names || ['Switch 1', 'Switch 2', 'Switch 3', 'Switch 4'];
+
     // Relays
     const list = document.getElementById('relayList');
     list.innerHTML = '';
-    const labels = ['Switch 1', 'Switch 2', 'Switch 3', 'Switch 4'];
     data.relays.forEach((state, i) => {
         const div = document.createElement('div');
         div.className = 'relay-item';
         div.innerHTML = `
-            <span class="relay-label">${labels[i]}</span>
-            <label class="toggle">
-                <input type="checkbox" ${state ? 'checked' : ''} data-idx="${i}">
-                <span class="slider"></span>
-            </label>
+            <div class="relay-left">
+                <span class="switch-name" data-idx="${i}">${switchNames[i] || 'Switch ' + (i + 1)}</span>
+            </div>
+            <div class="relay-controls">
+                <button class="btn-sched" data-idx="${i}">⏱ Schedule</button>
+                <label class="toggle">
+                    <input type="checkbox" ${state ? 'checked' : ''} data-idx="${i}">
+                    <span class="slider"></span>
+                </label>
+            </div>
         `;
         list.appendChild(div);
 
@@ -50,7 +61,58 @@ function updateStatus(data) {
         checkbox.addEventListener('change', () => {
             setRelay(i, checkbox.checked ? 1 : 0);
         });
+
+        // Bind name edit
+        const nameEl = div.querySelector('.switch-name');
+        nameEl.addEventListener('click', () => startEditName(i, nameEl));
+        nameEl.addEventListener('blur', () => finishEditName(i, nameEl));
+        nameEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { nameEl.blur(); }
+            if (e.key === 'Escape') { cancelEditName(i, nameEl); }
+        });
+
+        // Bind schedule button
+        div.querySelector('.btn-sched').addEventListener('click', () => {
+            openSchedule(i);
+        });
     });
+}
+
+// --- Name editing ---
+function startEditName(idx, el) {
+    el.contentEditable = 'true';
+    el.classList.add('editing');
+    // Select all text
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    el.focus();
+}
+
+async function finishEditName(idx, el) {
+    el.contentEditable = 'false';
+    el.classList.remove('editing');
+    const newName = el.textContent.trim();
+    if (!newName || newName === switchNames[idx]) return;
+
+    switchNames[idx] = newName;
+    try {
+        await fetch(`${API_BASE}/api/names`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ names: switchNames })
+        });
+    } catch (e) {
+        console.error('Failed to save name');
+    }
+}
+
+function cancelEditName(idx, el) {
+    el.contentEditable = 'false';
+    el.classList.remove('editing');
+    el.textContent = switchNames[idx];
 }
 
 // --- Relay control ---
@@ -186,6 +248,161 @@ async function startOta() {
     }
 }
 
+// --- Schedule ---
+async function loadSchedules(relayIdx) {
+    try {
+        const res = await fetch(`${API_BASE}/api/schedules`);
+        const schedules = await res.json();
+        renderSchedules(relayIdx, schedules);
+    } catch (e) {
+        console.error('Failed to load schedules');
+    }
+}
+
+const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY_BITS = [0, 1, 2, 4, 8, 16, 32, 64]; // index 1=Mon(1), 2=Tue(2), ... 7=Sun(64)
+
+function dayBit(dayIdx) { return DAY_BITS[dayIdx] || 0; }
+
+function daysToString(mask) {
+    if (mask === 0) return 'Never';
+    if (mask === 127) return 'Every day';
+    if (mask === 31) return 'Weekdays';
+    if (mask === 96) return 'Weekends';
+    const parts = [];
+    for (let d = 1; d <= 7; d++) {
+        if (mask & dayBit(d)) parts.push(DAY_NAMES[d].substring(0, 2));
+    }
+    return parts.join(', ');
+}
+
+function renderSchedules(relayIdx, allSchedules) {
+    const list = document.getElementById('scheduleList');
+    const events = allSchedules.filter(s => s.relay === relayIdx);
+    if (events.length === 0) {
+        list.innerHTML = '<div class="sched-empty">No schedule events. Add one below.</div>';
+        return;
+    }
+
+    list.innerHTML = '';
+    // Sort by time
+    events.sort((a, b) => (a.hour * 60 + a.min) - (b.hour * 60 + b.min));
+    events.forEach(ev => {
+        const div = document.createElement('div');
+        div.className = 'schedule-item' + (ev.enabled ? '' : ' disabled');
+        const timeStr = String(ev.hour).padStart(2, '0') + ':' + String(ev.min).padStart(2, '0');
+        div.innerHTML = `
+            <span class="sched-action ${ev.on ? 'on' : 'off'}">${ev.on ? 'ON' : 'OFF'}</span>
+            <span class="sched-time">${timeStr}</span>
+            <span class="sched-days">${daysToString(ev.days)}</span>
+            <button class="sched-del" data-id="${ev.id}">✕</button>
+        `;
+        list.appendChild(div);
+        div.querySelector('.sched-del').addEventListener('click', () => deleteSchedule(ev.id, relayIdx));
+    });
+}
+
+async function deleteSchedule(id, relayIdx) {
+    try {
+        await fetch(`${API_BASE}/api/schedule/del`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id })
+        });
+        loadSchedules(relayIdx);
+    } catch (e) {
+        console.error('Failed to delete schedule');
+    }
+}
+
+function openSchedule(relayIdx) {
+    editingSchedRelay = relayIdx;
+    selectedDays = 0;
+    document.getElementById('schedSwitchName').textContent = switchNames[relayIdx] || ('Switch ' + (relayIdx + 1));
+    document.getElementById('schedAction').value = '1';
+    document.getElementById('schedTime').value = '08:00';
+    document.getElementById('schedError').classList.remove('show');
+    // Clear day selection
+    document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('scheduleSection').style.display = 'block';
+    loadSchedules(relayIdx);
+    // Scroll to schedule
+    document.getElementById('scheduleSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function addSchedule() {
+    if (editingSchedRelay < 0) return;
+
+    const action = parseInt(document.getElementById('schedAction').value);
+    const timeVal = document.getElementById('schedTime').value;
+    const [hour, min] = timeVal.split(':').map(Number);
+    const errorEl = document.getElementById('schedError');
+
+    if (selectedDays === 0) {
+        errorEl.textContent = 'Please select at least one day';
+        errorEl.classList.add('show');
+        return;
+    }
+
+    // Check for duplicate on server
+    try {
+        const chkRes = await fetch(`${API_BASE}/api/schedule/chk`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ relay: editingSchedRelay, hour, min })
+        });
+        const chkData = await chkRes.json();
+        if (chkData.duplicate) {
+            errorEl.textContent = 'Another event already exists at this time for this switch';
+            errorEl.classList.add('show');
+            return;
+        }
+    } catch (e) {
+        // Continue anyway
+    }
+
+    errorEl.classList.remove('show');
+
+    try {
+        await fetch(`${API_BASE}/api/schedules`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                relay: editingSchedRelay,
+                on: action === 1,
+                hour,
+                min,
+                days: selectedDays
+            })
+        });
+        loadSchedules(editingSchedRelay);
+    } catch (e) {
+        errorEl.textContent = 'Failed to add schedule event';
+        errorEl.classList.add('show');
+    }
+}
+
+function closeSchedule() {
+    editingSchedRelay = -1;
+    document.getElementById('scheduleSection').style.display = 'none';
+}
+
+// --- WiFi Collapse ---
+let wifiCollapsed = false;
+
+function toggleWifiCollapse() {
+    wifiCollapsed = !wifiCollapsed;
+    const body = document.getElementById('wifiCardBody');
+    const icon = document.getElementById('wifiCollapseIcon');
+    if (wifiCollapsed) {
+        body.classList.add('collapsed');
+        icon.classList.remove('open');
+    } else {
+        body.classList.remove('collapsed');
+        icon.classList.add('open');
+    }
+}
+
 // --- Event bindings ---
 document.addEventListener('DOMContentLoaded', () => {
     // All On / All Off
@@ -196,6 +413,27 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnScan').addEventListener('click', scanWifi);
     document.getElementById('btnSaveWifi').addEventListener('click', saveWifi);
     document.getElementById('btnResetWifi').addEventListener('click', resetWifi);
+
+    // WiFi collapse
+    document.getElementById('wifiCardHeader').addEventListener('click', toggleWifiCollapse);
+
+    // Schedule
+    document.getElementById('btnSchedAdd').addEventListener('click', addSchedule);
+    document.getElementById('btnSchedCancel').addEventListener('click', closeSchedule);
+
+    // Day buttons
+    document.querySelectorAll('.day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const day = parseInt(btn.dataset.day);
+            if (selectedDays & dayBit(day)) {
+                selectedDays &= ~dayBit(day);
+                btn.classList.remove('active');
+            } else {
+                selectedDays |= dayBit(day);
+                btn.classList.add('active');
+            }
+        });
+    });
 
     // OTA
     document.getElementById('btnOta').addEventListener('click', startOta);

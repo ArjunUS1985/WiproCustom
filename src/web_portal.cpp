@@ -1,6 +1,7 @@
 #include "web_portal.h"
 #include "relays.h"
 #include "wifi_setup.h"
+#include "scheduler.h"
 #include <Update.h>
 
 // ================================================================
@@ -26,13 +27,20 @@ section{background:#16213e;border-radius:12px;padding:20px;margin-bottom:16px}
 section h2{font-size:1.1rem;margin-bottom:14px;color:#e94560}
 .relay-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #0f3460}
 .relay-item:last-child{border-bottom:none}
-.relay-label{font-size:1rem;font-weight:500}
-.toggle{position:relative;width:48px;height:26px;cursor:pointer}
+.relay-left{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.switch-name{font-size:1rem;font-weight:500;cursor:text;padding:2px 6px;border-radius:4px;border:1px solid transparent;min-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.switch-name:hover{border-color:#0f3460;background:rgba(255,255,255,.05)}
+.switch-name.editing{border-color:#e94560;background:#1a1a2e;outline:0}
+.relay-controls{display:flex;align-items:center;gap:10px}
+.btn-sched{background:0;border:1px solid #0f3460;color:#aaa;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.8rem;white-space:nowrap}
+.btn-sched:hover{border-color:#e94560;color:#e94560}
+.btn-sched.active{border-color:#e94560;color:#e94560;background:rgba(233,69,96,.1)}
+.toggle{position:relative;width:64px;height:32px;cursor:pointer;flex-shrink:0}
 .toggle input{display:none}
-.slider{position:absolute;inset:0;background:#444;border-radius:26px;transition:.3s}
-.slider::before{content:'';position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.3s}
-.toggle input:checked+.slider{background:#e94560}
-.toggle input:checked+.slider::before{transform:translateX(22px)}
+.slider{position:absolute;inset:0;background:#555;border-radius:32px;transition:.3s;box-shadow:inset 0 2px 4px rgba(0,0,0,.3)}
+.slider::before{content:'OFF';position:absolute;width:28px;height:28px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.3s;display:flex;align-items:center;justify-content:center;font-size:.5rem;font-weight:700;color:#555;line-height:1}
+.toggle input:checked+.slider{background:#27ae60}
+.toggle input:checked+.slider::before{content:'ON';transform:translateX(32px);color:#27ae60}
 .relay-actions{display:flex;gap:12px;margin-top:14px}
 .btn{flex:1;padding:10px;border:none;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:opacity .2s}
 .btn:hover{opacity:.85}
@@ -40,11 +48,42 @@ section h2{font-size:1.1rem;margin-bottom:14px;color:#e94560}
 .btn-secondary{background:#0f3460;color:#eee}
 .btn-danger{background:#c0392b;color:#fff}
 .btn-warning{background:#e67e22;color:#fff}
+.card-header{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+.card-header h2{margin-bottom:0}
+.collapse-icon{font-size:1.2rem;transition:transform .3s;color:#888}
+.collapse-icon.open{transform:rotate(180deg)}
+.card-body{overflow:hidden;max-height:600px;transition:max-height .35s ease,opacity .3s ease;opacity:1}
+.card-body.collapsed{max-height:0;opacity:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0}
+.card-body.collapsed>*{display:none}
 .form-group{margin-bottom:12px}
 .form-group label{display:block;font-size:.85rem;margin-bottom:4px;color:#aaa}
 .form-group input,.form-group select{width:100%;padding:10px;border:1px solid #0f3460;border-radius:8px;background:#1a1a2e;color:#eee;font-size:.9rem}
 .form-group select{margin-bottom:8px}
 #btnScan{margin-bottom:8px}
+.schedule-section h3{font-size:1rem;color:#e94560;margin-bottom:10px}
+.schedule-list{margin-bottom:12px}
+.schedule-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#1a1a2e;border-radius:8px;margin-bottom:6px;font-size:.85rem;gap:8px}
+.schedule-item .sched-action{font-weight:700;padding:2px 8px;border-radius:4px;font-size:.75rem}
+.sched-action.on{background:rgba(39,174,96,.2);color:#27ae60}
+.sched-action.off{background:rgba(192,57,43,.2);color:#e74c3c}
+.schedule-item .sched-time{font-weight:600;color:#eee;font-size:.9rem}
+.schedule-item .sched-days{color:#888;font-size:.75rem;flex:1}
+.schedule-item .sched-del{background:0;border:none;color:#c0392b;cursor:pointer;font-size:1.1rem;padding:2px 6px;border-radius:4px}
+.schedule-item .sched-del:hover{background:rgba(192,57,43,.2)}
+.schedule-item.disabled{opacity:.5}
+.schedule-form{background:#1a1a2e;border-radius:8px;padding:12px}
+.schedule-form .form-row{display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+.schedule-form .form-row label{display:block;font-size:.75rem;color:#aaa;margin-bottom:2px}
+.schedule-form select,.schedule-form input[type=time]{padding:8px;border:1px solid #0f3460;border-radius:6px;background:#16213e;color:#eee;font-size:.85rem}
+.schedule-form .day-grid{display:flex;gap:4px;flex-wrap:wrap}
+.schedule-form .day-btn{width:36px;height:36px;border-radius:50%;border:1px solid #0f3460;background:transparent;color:#888;font-size:.75rem;font-weight:600;cursor:pointer;transition:all .2s}
+.schedule-form .day-btn.active{background:#e94560;border-color:#e94560;color:#fff}
+.schedule-form .form-actions{display:flex;gap:8px;margin-top:10px}
+.schedule-form .form-actions .btn{flex:1;padding:8px;font-size:.85rem}
+.sched-empty{color:#666;font-size:.85rem;text-align:center;padding:16px;font-style:italic}
+.sched-error{color:#e74c3c;font-size:.8rem;margin-top:6px;display:none}
+.sched-error.show{display:block}
+.section-divider{border:none;border-top:1px solid #0f3460;margin:12px 0}
 .ota input[type=file]{display:block;margin-bottom:10px;color:#eee}
 #btnOta{width:100%;margin-bottom:10px}
 .progress-bar{width:100%;height:8px;background:#0f3460;border-radius:4px;overflow:hidden;margin-bottom:8px;display:none}
@@ -58,15 +97,20 @@ footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 <div class=container>
 <header><h1>⚡ Power Strip</h1><div class=status-bar><span id=wifiStatus class=badge>Connecting...</span><span id=ipAddress class=badge>--</span></div></header>
 <section class=relays><h2>Switches</h2><div id=relayList></div><div class=relay-actions><button id=btnAllOn class="btn btn-primary">All On</button><button id=btnAllOff class="btn btn-danger">All Off</button></div></section>
-<section class=wifi-config><h2>WiFi Configuration</h2><div class=form-group><label>Available Networks</label><button id=btnScan class="btn btn-secondary">Scan</button><select id=scanResults></select></div><div class=form-group><label for=wifiSsid>SSID</label><input type=text id=wifiSsid placeholder="Enter SSID"></div><div class=form-group><label for=wifiPass>Password</label><input type=password id=wifiPass placeholder="Enter password"></div><button id=btnSaveWifi class="btn btn-primary">Save & Reboot</button><button id=btnResetWifi class="btn btn-danger">Reset WiFi</button></section>
+<section id=scheduleSection class=schedule-section style=display:none><h2>Schedule: <span id=schedSwitchName></span></h2><div id=scheduleList class=schedule-list></div><div class=schedule-form><div class=form-row><div><label>Action</label><select id=schedAction><option value=1>Turn ON</option><option value=0>Turn OFF</option></select></div><div><label>Time</label><input type=time id=schedTime value=08:00></div></div><div class=form-row><label>Days of Week</label><div class=day-grid id=schedDays><button class=day-btn data-day=1>Mo</button><button class=day-btn data-day=2>Tu</button><button class=day-btn data-day=3>We</button><button class=day-btn data-day=4>Th</button><button class=day-btn data-day=5>Fr</button><button class=day-btn data-day=6>Sa</button><button class=day-btn data-day=7>Su</button></div></div><p id=schedError class=sched-error></p><div class=form-actions><button id=btnSchedAdd class="btn btn-primary">Add Event</button><button id=btnSchedCancel class="btn btn-secondary">Cancel</button></div></div></section>
+<section class=wifi-config><div class=card-header id=wifiCardHeader><h2>🌐 WiFi Configuration</h2><span class="collapse-icon open" id=wifiCollapseIcon>▼</span></div><div class=card-body id=wifiCardBody><div class=form-group><label>Available Networks</label><button id=btnScan class="btn btn-secondary">Scan</button><select id=scanResults></select></div><div class=form-group><label for=wifiSsid>SSID</label><input type=text id=wifiSsid placeholder="Enter SSID"></div><div class=form-group><label for=wifiPass>Password</label><input type=password id=wifiPass placeholder="Enter password"></div><button id=btnSaveWifi class="btn btn-primary">Save & Reboot</button><button id=btnResetWifi class="btn btn-danger">Reset WiFi</button></div></section>
 <section class=ota><h2>Firmware Update (OTA)</h2><p>Select a <code>.uf2</code> firmware file to upload.</p><input type=file id=otaFile accept=.uf2,.bin><button id=btnOta class="btn btn-warning">Upload Firmware</button><div id=otaProgress class=progress-bar><div id=otaBar></div></div><p id=otaStatus></p></section>
 <footer><p>BK7231T Power Strip &mdash; LibreTiny + PlatformIO</p></footer>
 </div>
 <script>
-const API='';
-async function fetchStatus(){try{const r=await fetch(API+'/api/status');const d=await r.json();updateStatus(d)}catch(e){document.getElementById('wifiStatus').textContent='Offline'}}
-function updateStatus(d){const w=document.getElementById('wifiStatus');if(d.wifi==='ap'){w.textContent='🔓 AP Mode';w.style.color='#e67e22'}else{w.textContent='📶 Connected ('+d.rssi+' dBm)';w.style.color='#2ecc71'}
-document.getElementById('ipAddress').textContent=d.ip;const list=document.getElementById('relayList');list.innerHTML='';const labels=['Switch 1','Switch 2','Switch 3','Switch 4'];d.relays.forEach((s,i)=>{const div=document.createElement('div');div.className='relay-item';div.innerHTML='<span class="relay-label">'+labels[i]+'</span><label class="toggle"><input type="checkbox"'+(s?' checked':'')+' data-idx="'+i+'"><span class="slider"></span></label>';list.appendChild(div);div.querySelector('input').addEventListener('change',function(){setRelay(i,this.checked?1:0)})})}
+const API='';let swNames=[],edSched=-1,selDays=0;
+async function fetchStatus(){try{const r=await fetch(API+'/api/status');const d=await r.json();updSt(d)}catch(e){document.getElementById('wifiStatus').textContent='Offline'}}
+function updSt(d){const w=document.getElementById('wifiStatus');if(d.wifi==='ap'){w.textContent='🔓 AP Mode';w.style.color='#e67e22'}else{w.textContent='📶 Connected ('+d.rssi+' dBm)';w.style.color='#2ecc71'}
+document.getElementById('ipAddress').textContent=d.ip;swNames=d.names||['Switch 1','Switch 2','Switch 3','Switch 4'];const list=document.getElementById('relayList');list.innerHTML='';d.relays.forEach((s,i)=>{const div=document.createElement('div');div.className='relay-item';div.innerHTML='<div class=relay-left><span class=switch-name data-idx="'+i+'">'+(swNames[i]||'Switch '+(i+1))+'</span></div><div class=relay-controls><button class=btn-sched data-idx="'+i+'">⏱ Schedule</button><label class=toggle><input type=checkbox'+(s?' checked':'')+' data-idx="'+i+'"><span class=slider></span></label></div>';list.appendChild(div);div.querySelector('input').addEventListener('change',function(){setRelay(i,this.checked?1:0)})
+const ne=div.querySelector('.switch-name');ne.addEventListener('click',function(){ne.contentEditable='true';ne.classList.add('editing');const r=document.createRange();r.selectNodeContents(ne);const s=window.getSelection();s.removeAllRanges();s.addRange(r);ne.focus()})
+ne.addEventListener('blur',function(){ne.contentEditable='false';ne.classList.remove('editing');const nn=ne.textContent.trim();if(!nn||nn===swNames[i])return;swNames[i]=nn;fetch(API+'/api/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:swNames})}).catch(e=>{})})
+ne.addEventListener('keydown',function(e){if(e.key==='Enter')ne.blur();if(e.key==='Escape'){ne.contentEditable='false';ne.classList.remove('editing');ne.textContent=swNames[i]}})
+div.querySelector('.btn-sched').addEventListener('click',function(){openSched(i)})})}
 async function setRelay(id,state){await fetch(API+'/api/relay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,state})})}
 async function setAll(state){await fetch(API+'/api/all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:state?1:0})});fetchStatus()}
 async function scanWifi(){const sel=document.getElementById('scanResults');sel.innerHTML='<option>Scanning...</option>';try{const r=await fetch(API+'/api/wifi/scan');const n=await r.json();sel.innerHTML='';n.forEach(net=>{const o=document.createElement('option');o.value=net.ssid;o.textContent=net.ssid+' ('+net.rssi+' dBm)';sel.appendChild(o)});if(n.length===0)sel.innerHTML='<option>No networks found</option>'}catch(e){sel.innerHTML='<option>Scan failed</option>'}}
@@ -77,11 +121,28 @@ async function startOta(){if(!otaFile)return alert('Select a firmware file');con
 const fd=new FormData();fd.append('firmware',otaFile);const xhr=new XMLHttpRequest();xhr.open('POST',API+'/api/ota');xhr.upload.addEventListener('progress',function(e){if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);bar.style.width=p+'%';st.textContent='Uploading... '+p+'%'}})
 xhr.addEventListener('load',function(){if(xhr.status===200){st.textContent='Update successful! Rebooting...';bar.style.width='100%'}else{st.textContent='Update failed';btn.disabled=false}})
 xhr.addEventListener('error',function(){st.textContent='Upload error';btn.disabled=false});xhr.send(fd)}
+const dB=[0,1,2,4,8,16,32,64];const dN=['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function dayB(i){return dB[i]||0}
+function d2s(m){if(m===0)return'Never';if(m===127)return'Every day';if(m===31)return'Weekdays';if(m===96)return'Weekends';const p=[];for(let d=1;d<=7;d++){if(m&dayB(d))p.push(dN[d].substring(0,2))}return p.join(', ')}
+async function loadScheds(ri){try{const r=await fetch(API+'/api/schedules');const s=await r.json();renderScheds(ri,s)}catch(e){}}
+function renderScheds(ri,all){const list=document.getElementById('scheduleList');const ev=all.filter(e=>e.relay===ri);if(!ev.length){list.innerHTML='<div class=sched-empty>No schedule events. Add one below.</div>';return}
+list.innerHTML='';ev.sort((a,b)=>(a.hour*60+a.min)-(b.hour*60+b.min));ev.forEach(e=>{const d=document.createElement('div');d.className='schedule-item'+(e.enabled?'':' disabled');const ts=String(e.hour).padStart(2,'0')+':'+String(e.min).padStart(2,'0');d.innerHTML='<span class="sched-action '+(e.on?'on':'off')+'">'+(e.on?'ON':'OFF')+'</span><span class=sched-time>'+ts+'</span><span class=sched-days>'+d2s(e.days)+'</span><button class=sched-del data-id="'+e.id+'">✕</button>';list.appendChild(d);d.querySelector('.sched-del').addEventListener('click',function(){delSched(e.id,ri)})})}
+async function delSched(id,ri){try{await fetch(API+'/api/schedule/del',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});loadScheds(ri)}catch(e){}}
+function openSched(ri){edSched=ri;selDays=0;document.getElementById('schedSwitchName').textContent=swNames[ri]||('Switch '+(ri+1));document.getElementById('schedAction').value='1';document.getElementById('schedTime').value='08:00';document.getElementById('schedError').classList.remove('show');document.querySelectorAll('.day-btn').forEach(b=>b.classList.remove('active'));document.getElementById('scheduleSection').style.display='block';loadScheds(ri);document.getElementById('scheduleSection').scrollIntoView({behavior:'smooth'})}
+async function addSched(){if(edSched<0)return;const a=parseInt(document.getElementById('schedAction').value);const tv=document.getElementById('schedTime').value;const[hr,mn]=tv.split(':').map(Number);const el=document.getElementById('schedError');if(selDays===0){el.textContent='Select at least one day';el.classList.add('show');return}
+try{const cr=await fetch(API+'/api/schedule/chk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({relay:edSched,hour:hr,min:mn})});const cd=await cr.json();if(cd.duplicate){el.textContent='Another event at same time for this switch';el.classList.add('show');return}}catch(e){}
+el.classList.remove('show');try{await fetch(API+'/api/schedules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({relay:edSched,on:a===1,hour:hr,min:mn,days:selDays})});loadScheds(edSched)}catch(e){el.textContent='Failed to add event';el.classList.add('show')}}
+function closeSched(){edSched=-1;document.getElementById('scheduleSection').style.display='none'}
+let wifiCollapsed=false;function toggleWifi(){wifiCollapsed=!wifiCollapsed;const b=document.getElementById('wifiCardBody');const i=document.getElementById('wifiCollapseIcon');if(wifiCollapsed){b.classList.add('collapsed');i.classList.remove('open')}else{b.classList.remove('collapsed');i.classList.add('open')}}
 document.addEventListener('DOMContentLoaded',function(){document.getElementById('btnAllOn').addEventListener('click',function(){setAll(true)})
 document.getElementById('btnAllOff').addEventListener('click',function(){setAll(false)})
 document.getElementById('btnScan').addEventListener('click',scanWifi)
 document.getElementById('btnSaveWifi').addEventListener('click',saveWifi)
 document.getElementById('btnResetWifi').addEventListener('click',resetWifi)
+document.getElementById('wifiCardHeader').addEventListener('click',toggleWifi)
+document.getElementById('btnSchedAdd').addEventListener('click',addSched)
+document.getElementById('btnSchedCancel').addEventListener('click',closeSched)
+document.querySelectorAll('.day-btn').forEach(function(b){b.addEventListener('click',function(){const d=parseInt(b.dataset.day);if(selDays&dayB(d)){selDays&=~dayB(d);b.classList.remove('active')}else{selDays|=dayB(d);b.classList.add('active')}})})
 document.getElementById('btnOta').addEventListener('click',startOta)
 document.getElementById('scanResults').addEventListener('change',function(){document.getElementById('wifiSsid').value=this.value})
 fetchStatus();setInterval(fetchStatus,2000)})
@@ -102,8 +163,8 @@ static const char* getMimeType(const String& path) {
     return "text/plain";
 }
 
-WebPortal::WebPortal(RelayController& relays, WifiManager& wifi)
-    : _server(80), _relays(relays), _wifi(wifi) {}
+WebPortal::WebPortal(RelayController& relays, WifiManager& wifi, Scheduler& scheduler)
+    : _server(80), _relays(relays), _wifi(wifi), _scheduler(scheduler) {}
 
 void WebPortal::begin() {
     // --- REST API routes ---
@@ -113,6 +174,17 @@ void WebPortal::begin() {
     _server.on("/api/wifi",   HTTP_POST, [this]() { handleWifiConfig(); });
     _server.on("/api/wifi/scan", HTTP_GET, [this]() { handleWifiScan(); });
     _server.on("/api/reset",  HTTP_POST, [this]() { handleReset(); });
+
+    // --- Switch names ---
+    _server.on("/api/names", HTTP_GET,  [this]() { handleGetNames(); });
+    _server.on("/api/names", HTTP_POST, [this]() { handleSetNames(); });
+
+    // --- Schedules ---
+    _server.on("/api/schedules",    HTTP_GET,  [this]() { handleGetSchedules(); });
+    _server.on("/api/schedules",    HTTP_POST, [this]() { handleAddSchedule(); });
+    _server.on("/api/schedule/upd", HTTP_POST, [this]() { handleUpdateSchedule(); });
+    _server.on("/api/schedule/del", HTTP_POST, [this]() { handleDeleteSchedule(); });
+    _server.on("/api/schedule/chk", HTTP_POST, [this]() { handleCheckDuplicate(); });
 
     // --- OTA ---
     _server.on("/api/ota", HTTP_POST,
@@ -154,6 +226,12 @@ void WebPortal::handleStatus() {
     for (int i = 0; i < NUM_RELAYS; i++) {
         if (i > 0) json += ",";
         json += _relays.getRelay(i) ? "1" : "0";
+    }
+    json += "],";
+    json += "\"names\":[";
+    for (int i = 0; i < NUM_RELAYS; i++) {
+        if (i > 0) json += ",";
+        json += "\"" + String(_relays.getName(i)) + "\"";
     }
     json += "],";
     json += "\"wifi\":\"" + String(_wifi.isApMode() ? "ap" : "connected") + "\",";
@@ -343,6 +421,265 @@ void WebPortal::handleOtaUploadFile() {
         Serial.println(F("OTA: Upload aborted by client"));
         Update.abort();
     }
+}
+
+// ============================================================
+// Switch Names — get/set custom names
+// ============================================================
+
+void WebPortal::handleGetNames() {
+    String json = "[";
+    for (int i = 0; i < NUM_RELAYS; i++) {
+        if (i > 0) json += ",";
+        json += "\"" + String(_relays.getName(i)) + "\"";
+    }
+    json += "]";
+    _server.send(200, "application/json", json);
+}
+
+void WebPortal::handleSetNames() {
+    if (!_server.hasArg("plain")) {
+        _server.send(400, "application/json", "{\"error\":\"missing body\"}");
+        return;
+    }
+
+    String body = _server.arg("plain");
+    // Expected: {"names":["Socket 1","Socket 2","Lamp","Fan"]}
+    int arrStart = body.indexOf('[');
+    int arrEnd   = body.indexOf(']');
+    if (arrStart < 0 || arrEnd < 0) {
+        _server.send(400, "application/json", "{\"error\":\"invalid array\"}");
+        return;
+    }
+
+    String arr = body.substring(arrStart + 1, arrEnd);
+    int idx = 0;
+    int q1 = 0;
+    while ((q1 = arr.indexOf('"', q1)) >= 0 && idx < NUM_RELAYS) {
+        int q2 = arr.indexOf('"', q1 + 1);
+        if (q2 < 0) break;
+        String name = arr.substring(q1 + 1, q2);
+        _relays.setName(idx, name);
+        idx++;
+        q1 = q2 + 1;
+    }
+
+    _server.send(200, "application/json", "{\"ok\":true}");
+}
+
+// ============================================================
+// Schedule CRUD
+// ============================================================
+
+// Helper: build a JSON array of schedules
+static String buildSchedulesJson(Scheduler& sched) {
+    String json = "[";
+    const ScheduleEvent* evts = sched.getEvents();
+    int cnt = sched.getEventCount();
+    for (int i = 0; i < cnt; i++) {
+        if (i > 0) json += ",";
+        json += "{";
+        json += "\"id\":" + String(evts[i].id) + ",";
+        json += "\"relay\":" + String(evts[i].relayIdx) + ",";
+        json += "\"on\":" + String(evts[i].turnOn ? "true" : "false") + ",";
+        json += "\"hour\":" + String(evts[i].hour) + ",";
+        json += "\"min\":" + String(evts[i].minute) + ",";
+        json += "\"days\":" + String(evts[i].days) + ",";
+        json += "\"enabled\":" + String(evts[i].enabled ? "true" : "false");
+        json += "}";
+    }
+    json += "]";
+    return json;
+}
+
+void WebPortal::handleGetSchedules() {
+    _server.send(200, "application/json", buildSchedulesJson(_scheduler));
+}
+
+void WebPortal::handleAddSchedule() {
+    if (!_server.hasArg("plain")) {
+        _server.send(400, "application/json", "{\"error\":\"missing body\"}");
+        return;
+    }
+
+    String body = _server.arg("plain");
+    int relay = -1, hour = -1, min = -1, days = -1;
+    bool turnOn = true;
+
+    // Parse relay
+    int idx;
+    if ((idx = body.indexOf("\"relay\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 7);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        relay = body.substring(colon + 1, end).toInt();
+    }
+    // Parse on
+    if ((idx = body.indexOf("\"on\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 4);
+        turnOn = body.substring(colon + 1).toInt() || body.indexOf("true", colon) >= 0;
+    }
+    // Parse hour
+    if ((idx = body.indexOf("\"hour\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 6);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        hour = body.substring(colon + 1, end).toInt();
+    }
+    // Parse min
+    if ((idx = body.indexOf("\"min\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 5);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        min = body.substring(colon + 1, end).toInt();
+    }
+    // Parse days
+    if ((idx = body.indexOf("\"days\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 6);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        days = body.substring(colon + 1, end).toInt();
+    }
+
+    if (relay < 0 || relay >= NUM_RELAYS || hour < 0 || hour > 23 || min < 0 || min > 59 || days < 0) {
+        _server.send(400, "application/json", "{\"error\":\"invalid params\"}");
+        return;
+    }
+
+    if (_scheduler.hasDuplicate((uint8_t)relay, (uint8_t)hour, (uint8_t)min)) {
+        _server.send(409, "application/json", "{\"error\":\"duplicate time\"}");
+        return;
+    }
+
+    int id = _scheduler.addEvent((uint8_t)relay, turnOn, (uint8_t)hour, (uint8_t)min, (uint8_t)days);
+    if (id < 0) {
+        _server.send(500, "application/json", "{\"error\":\"add failed\"}");
+        return;
+    }
+
+    _server.send(200, "application/json", "{\"ok\":true,\"id\":" + String(id) + "}");
+}
+
+void WebPortal::handleUpdateSchedule() {
+    if (!_server.hasArg("plain")) {
+        _server.send(400, "application/json", "{\"error\":\"missing body\"}");
+        return;
+    }
+
+    String body = _server.arg("plain");
+    int id = -1, relay = -1, hour = -1, min = -1, days = -1;
+    bool turnOn = true, enabled = true;
+    int idx;
+
+    if ((idx = body.indexOf("\"id\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 4);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        id = body.substring(colon + 1, end).toInt();
+    }
+    if ((idx = body.indexOf("\"relay\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 7);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        relay = body.substring(colon + 1, end).toInt();
+    }
+    if ((idx = body.indexOf("\"on\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 4);
+        turnOn = body.indexOf("true", colon) >= 0;
+    }
+    if ((idx = body.indexOf("\"hour\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 6);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        hour = body.substring(colon + 1, end).toInt();
+    }
+    if ((idx = body.indexOf("\"min\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 5);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        min = body.substring(colon + 1, end).toInt();
+    }
+    if ((idx = body.indexOf("\"days\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 6);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        days = body.substring(colon + 1, end).toInt();
+    }
+    if ((idx = body.indexOf("\"enabled\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 9);
+        enabled = body.indexOf("true", colon) >= 0;
+    }
+
+    if (id < 0) {
+        _server.send(400, "application/json", "{\"error\":\"invalid id\"}");
+        return;
+    }
+
+    _scheduler.updateEvent((uint8_t)id, (uint8_t)relay, turnOn, (uint8_t)hour, (uint8_t)min, (uint8_t)days, enabled);
+    _server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void WebPortal::handleDeleteSchedule() {
+    if (!_server.hasArg("plain")) {
+        _server.send(400, "application/json", "{\"error\":\"missing body\"}");
+        return;
+    }
+
+    String body = _server.arg("plain");
+    int id = -1;
+    int idx = body.indexOf("\"id\"");
+    if (idx >= 0) {
+        int colon = body.indexOf(':', idx + 4);
+        int end = body.indexOf('}', colon);
+        id = body.substring(colon + 1, end).toInt();
+    }
+
+    if (id < 0) {
+        _server.send(400, "application/json", "{\"error\":\"invalid id\"}");
+        return;
+    }
+
+    _scheduler.removeEvent((uint8_t)id);
+    _server.send(200, "application/json", "{\"ok\":true}");
+}
+
+void WebPortal::handleCheckDuplicate() {
+    if (!_server.hasArg("plain")) {
+        _server.send(400, "application/json", "{\"error\":\"missing body\"}");
+        return;
+    }
+
+    String body = _server.arg("plain");
+    int relay = -1, hour = -1, min = -1, excludeId = -1;
+    int idx;
+
+    if ((idx = body.indexOf("\"relay\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 7);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        relay = body.substring(colon + 1, end).toInt();
+    }
+    if ((idx = body.indexOf("\"hour\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 6);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        hour = body.substring(colon + 1, end).toInt();
+    }
+    if ((idx = body.indexOf("\"min\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 5);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        min = body.substring(colon + 1, end).toInt();
+    }
+    if ((idx = body.indexOf("\"exclude\"")) >= 0) {
+        int colon = body.indexOf(':', idx + 9);
+        int end = body.indexOf(',', colon);
+        if (end < 0) end = body.indexOf('}', colon);
+        excludeId = body.substring(colon + 1, end).toInt();
+    }
+
+    bool dup = _scheduler.hasDuplicate((uint8_t)relay, (uint8_t)hour, (uint8_t)min, (int8_t)excludeId);
+    _server.send(200, "application/json", "{\"duplicate\":" + String(dup ? "true" : "false") + "}");
 }
 
 // ============================================================

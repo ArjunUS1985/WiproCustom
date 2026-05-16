@@ -6,12 +6,14 @@
 #include "button.h"
 #include "wifi_setup.h"
 #include "web_portal.h"
+#include "scheduler.h"
 
 // --- Global instances ---
 RelayController relays;
 LedController   led;
 ButtonHandler   button;
 WifiManager     wifi;
+Scheduler       scheduler;
 WebPortal*      portal = nullptr;
 
 void setup() {
@@ -25,22 +27,28 @@ void setup() {
     led.begin();
     led.setMode(LedController::SLOW_BLINK);
 
-    // 4. Relays (all off)
+    // 3. Relays (all off)
     relays.begin();
 
-    // 5. Button — check for AP-reset hold at boot
+    // 4. Button — check for AP-reset hold at boot
     bool apReset = button.checkBootApReset();
     if (apReset) {
         Serial.println(F("Button held 5s at boot — clearing WiFi config & entering AP mode"));
         wifi.clearCredentials();
-        // Will reboot after AP config, or just enter AP mode now
     }
 
-    // 6. WiFi
+    // 5. WiFi
     wifi.begin(apReset);
 
+    // 6. Scheduler
+    scheduler.begin();
+    scheduler.setCallback([](uint8_t relayIdx, bool turnOn) {
+        relays.setRelay(relayIdx, turnOn);
+        Serial.printf("Sched: Switch %d -> %s\n", relayIdx + 1, turnOn ? "ON" : "OFF");
+    });
+
     // 7. Web portal
-    portal = new WebPortal(relays, wifi);
+    portal = new WebPortal(relays, wifi, scheduler);
     portal->begin();
 
     // 8. Runtime button init (after boot-check)
@@ -54,6 +62,8 @@ void setup() {
 }
 
 void loop() {
+    unsigned long now = millis();
+
     // Button — runtime toggle
     if (button.poll()) {
         relays.toggleAll();
@@ -63,6 +73,9 @@ void loop() {
     if (portal) {
         portal->handleClient();
     }
+
+    // Scheduler
+    scheduler.tick(now);
 
     // LED status blink
     led.tick();

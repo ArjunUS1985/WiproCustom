@@ -8,10 +8,11 @@
 
 class RelayController;  // forward decl
 class WifiManager;
+class Scheduler;        // forward decl
 
 class WebPortal {
 public:
-    WebPortal(RelayController& relays, WifiManager& wifi);
+    WebPortal(RelayController& relays, WifiManager& wifi, Scheduler& scheduler);
 
     void begin();
     void handleClient();
@@ -20,6 +21,7 @@ private:
     WebServer _server;
     RelayController& _relays;
     WifiManager& _wifi;
+    Scheduler& _scheduler;
 
     // --- mDNS ---
     mDNS _mdns;
@@ -40,6 +42,17 @@ private:
     void handleOtaUpload();
     void handleOtaUploadFile();
     void handleNotFound();
+
+    // --- Switch names ---
+    void handleGetNames();
+    void handleSetNames();
+
+    // --- Schedules ---
+    void handleGetSchedules();
+    void handleAddSchedule();
+    void handleUpdateSchedule();
+    void handleDeleteSchedule();
+    void handleCheckDuplicate();
 };
 
 #endif // WEB_PORTAL_H

@@ -25,23 +25,65 @@
             </div>
         </section>
 
+        <section id="scheduleSection" class="schedule-section" style="display:none">
+            <h2 id="scheduleTitle">Schedule: <span id="schedSwitchName"></span></h2>
+            <div id="scheduleList" class="schedule-list"></div>
+            <div class="schedule-form">
+                <div class="form-row">
+                    <div>
+                        <label>Action</label>
+                        <select id="schedAction">
+                            <option value="1">Turn ON</option>
+                            <option value="0">Turn OFF</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Time</label>
+                        <input type="time" id="schedTime" value="08:00">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <label>Days of Week</label>
+                    <div class="day-grid" id="schedDays">
+                        <button class="day-btn" data-day="1">Mo</button>
+                        <button class="day-btn" data-day="2">Tu</button>
+                        <button class="day-btn" data-day="3">We</button>
+                        <button class="day-btn" data-day="4">Th</button>
+                        <button class="day-btn" data-day="5">Fr</button>
+                        <button class="day-btn" data-day="6">Sa</button>
+                        <button class="day-btn" data-day="7">Su</button>
+                    </div>
+                </div>
+                <p id="schedError" class="sched-error"></p>
+                <div class="form-actions">
+                    <button id="btnSchedAdd" class="btn btn-primary">Add Event</button>
+                    <button id="btnSchedCancel" class="btn btn-secondary">Cancel</button>
+                </div>
+            </div>
+        </section>
+
         <section class="wifi-config">
-            <h2>WiFi Configuration</h2>
-            <div class="form-group">
-                <label for="scanResults">Available Networks</label>
-                <button id="btnScan" class="btn btn-secondary">Scan</button>
-                <select id="scanResults"></select>
+            <div class="card-header" id="wifiCardHeader">
+                <h2>🌐 WiFi Configuration</h2>
+                <span class="collapse-icon open" id="wifiCollapseIcon">▼</span>
             </div>
-            <div class="form-group">
-                <label for="wifiSsid">SSID</label>
-                <input type="text" id="wifiSsid" placeholder="Enter SSID">
+            <div class="card-body" id="wifiCardBody">
+                <div class="form-group">
+                    <label for="scanResults">Available Networks</label>
+                    <button id="btnScan" class="btn btn-secondary">Scan</button>
+                    <select id="scanResults"></select>
+                </div>
+                <div class="form-group">
+                    <label for="wifiSsid">SSID</label>
+                    <input type="text" id="wifiSsid" placeholder="Enter SSID">
+                </div>
+                <div class="form-group">
+                    <label for="wifiPass">Password</label>
+                    <input type="password" id="wifiPass" placeholder="Enter password">
+                </div>
+                <button id="btnSaveWifi" class="btn btn-primary">Save & Reboot</button>
+                <button id="btnResetWifi" class="btn btn-danger">Reset WiFi</button>
             </div>
-            <div class="form-group">
-                <label for="wifiPass">Password</label>
-                <input type="password" id="wifiPass" placeholder="Enter password">
-            </div>
-            <button id="btnSaveWifi" class="btn btn-primary">Save & Reboot</button>
-            <button id="btnResetWifi" class="btn btn-danger">Reset WiFi</button>
         </section>
 
         <section class="ota">

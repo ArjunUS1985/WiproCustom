@@ -81,12 +81,13 @@ section h2 {
     font-weight: 500;
 }
 
-/* Toggle Switch */
+/* Toggle Switch — HCD compliant large toggle */
 .toggle {
     position: relative;
-    width: 48px;
-    height: 26px;
+    width: 64px;
+    height: 32px;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .toggle input {
@@ -96,29 +97,39 @@ section h2 {
 .slider {
     position: absolute;
     inset: 0;
-    background: #444;
-    border-radius: 26px;
+    background: #555;
+    border-radius: 32px;
     transition: 0.3s;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
 }
 
 .slider::before {
-    content: '';
+    content: 'OFF';
     position: absolute;
-    width: 20px;
-    height: 20px;
-    left: 3px;
-    top: 3px;
+    width: 28px;
+    height: 28px;
+    left: 2px;
+    top: 2px;
     background: #fff;
     border-radius: 50%;
     transition: 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.5rem;
+    font-weight: 700;
+    color: #555;
+    line-height: 1;
 }
 
 .toggle input:checked + .slider {
-    background: #e94560;
+    background: #27ae60;
 }
 
 .toggle input:checked + .slider::before {
-    transform: translateX(22px);
+    content: 'ON';
+    transform: translateX(32px);
+    color: #27ae60;
 }
 
 .relay-actions {
@@ -147,7 +158,118 @@ section h2 {
 .btn-danger  { background: #c0392b; color: #fff; }
 .btn-warning { background: #e67e22; color: #fff; }
 
+/* Collapsible Card */
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+}
+
+.card-header h2 {
+    margin-bottom: 0;
+}
+
+.collapse-icon {
+    font-size: 1.2rem;
+    transition: transform 0.3s;
+    color: #888;
+}
+
+.collapse-icon.open {
+    transform: rotate(180deg);
+}
+
+.card-body {
+    overflow: hidden;
+    max-height: 600px;
+    transition: max-height 0.35s ease, opacity 0.3s ease;
+    opacity: 1;
+}
+
+.card-body.collapsed {
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.card-body.collapsed > * {
+    display: none;
+}
+
+/* Editable Switch Name */
+.relay-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+.switch-name {
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: text;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    transition: border-color 0.2s;
+    min-width: 60px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.switch-name:hover {
+    border-color: #0f3460;
+    background: rgba(255,255,255,0.05);
+}
+
+.switch-name.editing {
+    border-color: #e94560;
+    background: #1a1a2e;
+    outline: none;
+}
+
+.relay-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Schedule button */
+.btn-sched {
+    background: none;
+    border: 1px solid #0f3460;
+    color: #aaa;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.btn-sched:hover {
+    border-color: #e94560;
+    color: #e94560;
+}
+
+.btn-sched.active {
+    border-color: #e94560;
+    color: #e94560;
+    background: rgba(233,69,96,0.1);
+}
+
 /* WiFi Config */
+.wifi-config .card-body {
+    padding-top: 14px;
+}
+
 .form-group {
     margin-bottom: 12px;
 }
@@ -188,6 +310,176 @@ section h2 {
 #btnOta {
     width: 100%;
     margin-bottom: 10px;
+}
+
+/* Schedule Section */
+.schedule-section {
+    margin-top: 0;
+}
+
+.schedule-section h3 {
+    font-size: 1rem;
+    color: #e94560;
+    margin-bottom: 10px;
+}
+
+.schedule-list {
+    margin-bottom: 12px;
+}
+
+.schedule-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    background: #1a1a2e;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    font-size: 0.85rem;
+    gap: 8px;
+}
+
+.schedule-item .sched-action {
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+}
+
+.sched-action.on {
+    background: rgba(39,174,96,0.2);
+    color: #27ae60;
+}
+
+.sched-action.off {
+    background: rgba(192,57,43,0.2);
+    color: #e74c3c;
+}
+
+.schedule-item .sched-time {
+    font-weight: 600;
+    color: #eee;
+    font-size: 0.9rem;
+}
+
+.schedule-item .sched-days {
+    color: #888;
+    font-size: 0.75rem;
+    flex: 1;
+}
+
+.schedule-item .sched-del {
+    background: none;
+    border: none;
+    color: #c0392b;
+    cursor: pointer;
+    font-size: 1.1rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+.schedule-item .sched-del:hover {
+    background: rgba(192,57,43,0.2);
+}
+
+.schedule-item.disabled {
+    opacity: 0.5;
+}
+
+.schedule-form {
+    background: #1a1a2e;
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.schedule-form .form-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.schedule-form .form-row label {
+    display: block;
+    font-size: 0.75rem;
+    color: #aaa;
+    margin-bottom: 2px;
+}
+
+.schedule-form select,
+.schedule-form input[type="time"] {
+    padding: 8px;
+    border: 1px solid #0f3460;
+    border-radius: 6px;
+    background: #16213e;
+    color: #eee;
+    font-size: 0.85rem;
+}
+
+.schedule-form .day-grid {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.schedule-form .day-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid #0f3460;
+    background: transparent;
+    color: #888;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.schedule-form .day-btn.active {
+    background: #e94560;
+    border-color: #e94560;
+    color: #fff;
+}
+
+.schedule-form .form-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.schedule-form .form-actions .btn {
+    flex: 1;
+    padding: 8px;
+    font-size: 0.85rem;
+}
+
+.sched-empty {
+    color: #666;
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 16px;
+    font-style: italic;
+}
+
+/* Schedule error */
+.sched-error {
+    color: #e74c3c;
+    font-size: 0.8rem;
+    margin-top: 6px;
+    display: none;
+}
+
+.sched-error.show {
+    display: block;
+}
+
+/* Separator */
+.section-divider {
+    border: none;
+    border-top: 1px solid #0f3460;
+    margin: 12px 0;
 }
 
 .progress-bar {
