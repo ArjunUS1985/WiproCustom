@@ -41,6 +41,9 @@ public:
     // Save last known state (for LAST restore)
     void flushState();
 
+    // Call in loop() — debounced flash write
+    void tickFlush();
+
     // Apply power-on behavior (call after time sync)
     void applyPowerOnBehavior();
 
@@ -52,6 +55,11 @@ private:
     char _names[NUM_RELAYS][SWITCH_NAME_MAX_LEN];
     PowerOnBehavior _powerOn[NUM_RELAYS];
     bool _behaviorApplied;
+
+    // Debounced flash persistence
+    bool _dirty = false;
+    unsigned long _lastChangeMs = 0;
+    void _doFlush();
 };
 
 #endif // RELAYS_H

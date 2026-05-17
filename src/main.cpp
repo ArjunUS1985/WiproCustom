@@ -104,9 +104,6 @@ void setup() {
     // (handled in loop() to avoid blocking)
 }
 
-// Track last relay state for flush
-static bool prevRelayState[NUM_RELAYS] = {false, false, false, false};
-
 // Reset counter auto-clear timer
 static unsigned long resetCounterBootTime = 0;
 static bool resetCounterClearPending = false;
@@ -166,13 +163,8 @@ void loop() {
         scheduler.tick(hour, minute, weekday);
     }
 
-    // Save state when relay changes (from web API)
-    for (uint8_t i = 0; i < NUM_RELAYS; i++) {
-        if (relays.getRelay(i) != prevRelayState[i]) {
-            prevRelayState[i] = relays.getRelay(i);
-            relays.flushState();
-        }
-    }
+    // Debounced flash write (relay state changes)
+    relays.tickFlush();
 
     // Cloudflare registration retry tick
     cfReg.tick();

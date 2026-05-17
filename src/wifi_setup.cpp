@@ -14,6 +14,9 @@ void WifiManager::begin(bool forceAp) {
     WiFi.mode(WIFI_OFF);
     delay(100);
 
+    // Disable WiFi power saving — keeps RF active, prevents brief drops
+    WiFi.setSleep(false);
+
     if (forceAp) {
         Serial.println(F("WiFi: Force AP mode"));
         _state = WifiState::AP_ONLY;

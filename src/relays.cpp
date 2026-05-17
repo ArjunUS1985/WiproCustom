@@ -26,6 +26,8 @@ void RelayController::setRelay(uint8_t index, bool on) {
     if (index >= NUM_RELAYS) return;
     _relays[index] = on;
     digitalWrite(RELAY_PINS[index], on ? RELAY_ACTIVE_STATE : RELAY_INACTIVE_STATE);
+    _dirty = true;
+    _lastChangeMs = millis();
 }
 
 void RelayController::setAll(bool on) {
@@ -109,6 +111,21 @@ void RelayController::applyPowerOnBehavior() {
 }
 
 void RelayController::flushState() {
+    _dirty = true;
+    _lastChangeMs = millis();
+}
+
+// Debounced flash write — call in loop()
+#define FLUSH_DEBOUNCE_MS 2000
+
+void RelayController::tickFlush() {
+    if (!_dirty) return;
+    if (millis() - _lastChangeMs < FLUSH_DEBOUNCE_MS) return;
+    _dirty = false;
+    _doFlush();
+}
+
+void RelayController::_doFlush() {
     // Save current relay states to flash (for LAST restore)
     size_t dataSize = sizeof(uint32_t) * 2 + NUM_RELAYS * (SWITCH_NAME_MAX_LEN - 1) + NUM_RELAYS + NUM_RELAYS;
     if (Flash.getSize() < RELAY_CFG_FLASH_OFFSET + dataSize) return;
@@ -172,32 +189,7 @@ void RelayController::loadNames() {
 }
 
 void RelayController::saveNames() {
-    size_t dataSize = RELAY_CFG_BUF_SIZE;
-    uint8_t* buf = (uint8_t*)malloc(dataSize);
-    if (!buf) return;
-    memset(buf, 0, dataSize);
-
-    uint32_t magic = RELAY_CFG_MAGIC;
-    uint32_t crc = 0;
-    memcpy(buf, &magic, sizeof(magic));
-    memcpy(buf + sizeof(uint32_t), &crc, sizeof(crc));
-
-    uint32_t offset = sizeof(uint32_t) * 2;
-    for (uint8_t i = 0; i < NUM_RELAYS; i++) {
-        memcpy(buf + offset, _names[i], SWITCH_NAME_MAX_LEN - 1);
-        offset += SWITCH_NAME_MAX_LEN - 1;
-    }
-    for (uint8_t i = 0; i < NUM_RELAYS; i++) {
-        buf[offset++] = (uint8_t)_powerOn[i];
-    }
-    for (uint8_t i = 0; i < NUM_RELAYS; i++) {
-        buf[offset++] = _relays[i] ? 1 : 0;
-    }
-
-    Flash.eraseSector(RELAY_CFG_FLASH_OFFSET);
-    Flash.writeBlock(RELAY_CFG_FLASH_OFFSET, buf, dataSize);
-    free(buf);
-    Serial.println(F("Relay: Saved"));
+    flushState();  // debounced — actual write in tickFlush() → _doFlush()
 }
 
 void RelayController::loadPowerOn() {
@@ -231,7 +223,7 @@ void RelayController::loadPowerOn() {
 }
 
 void RelayController::savePowerOn() {
-    saveNames();  // saves everything together
+    flushState();  // debounced
 }
 
 void RelayController::clearConfig() {
