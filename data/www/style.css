@@ -521,3 +521,111 @@ footer {
     color: #555;
     margin-top: 20px;
 }
+
+/* Navigation link (between pages) */
+.nav-link {
+    color: #e94560;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: opacity 0.2s;
+}
+
+.nav-link:hover {
+    opacity: 0.8;
+    text-decoration: underline;
+}
+
+/* Badge icons — visually identical to .badge but clickable */
+.badge-btn,
+.badge-link {
+    background: #16213e;
+    color: #aaa;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    border: none;
+    text-decoration: none;
+    transition: all 0.2s;
+    line-height: 1.4;
+}
+
+.badge-btn:hover,
+.badge-link:hover {
+    color: #e94560;
+    background: rgba(233,69,96,0.1);
+}
+
+/* Modal overlay */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+}
+
+.modal-box {
+    background: #16213e;
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 340px;
+    width: 90%;
+}
+
+.modal-box h3 {
+    color: #e94560;
+    margin-bottom: 16px;
+    font-size: 1.1rem;
+}
+
+/* Power-on option cards */
+.poweron-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid #0f3460;
+    transition: all 0.2s;
+}
+
+.poweron-option:hover {
+    border-color: #e94560;
+    background: rgba(233,69,96,0.08);
+}
+
+.poweron-option.selected {
+    border-color: #e94560;
+    background: rgba(233,69,96,0.15);
+}
+
+.poweron-option input[type="radio"] {
+    accent-color: #e94560;
+}
+
+.poweron-option label {
+    flex: 1;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.poweron-desc {
+    display: block;
+    font-size: 0.75rem;
+    color: #888;
+    margin-top: 2px;
+}
+
+.modal-close {
+    width: 100%;
+    margin-top: 12px;
+}
