@@ -39,34 +39,41 @@ function updateStatus(data) {
     // Store switch names
     switchNames = data.names || ['Switch 1', 'Switch 2', 'Switch 3', 'Switch 4'];
 
-    // Relays
+    // Relays — incremental: only touch what changed
     const list = document.getElementById('relayList');
-    list.innerHTML = '';
     data.relays.forEach((state, i) => {
-        const div = document.createElement('div');
-        div.className = 'relay-item';
-        div.innerHTML = `
-            <div class="relay-left">
-                <span class="switch-name" data-idx="${i}">${switchNames[i] || 'Switch ' + (i + 1)}</span>
-            </div>
-            <div class="relay-controls">
-                <label class="toggle ${loadingSw.has(i) ? 'loading' : ''}">
-                    <input type="checkbox" ${state ? 'checked' : ''} data-idx="${i}">
-                    <span class="slider"></span>
-                </label>
-            </div>
-        `;
-        list.appendChild(div);
+        let div = list.children[i];
+        if (!div) {
+            // First render — create the element
+            div = document.createElement('div');
+            div.className = 'relay-item';
+            div.innerHTML = `
+                <div class="relay-left">
+                    <span class="switch-name" data-idx="${i}"></span>
+                </div>
+                <div class="relay-controls">
+                    <label class="toggle">
+                        <input type="checkbox" data-idx="${i}">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            `;
+            list.appendChild(div);
 
+            div.querySelector('input').addEventListener('change', function () {
+                setRelay(i, this.checked ? 1 : 0);
+            });
+
+            div.querySelector('.switch-name').addEventListener('click', () => editName(i));
+        }
+        // Update state — always run
+        div.querySelector('.switch-name').textContent = switchNames[i] || 'Switch ' + (i + 1);
         const checkbox = div.querySelector('input');
-        checkbox.addEventListener('change', () => {
-            setRelay(i, checkbox.checked ? 1 : 0);
-        });
-
-        // Inline name edit
-        const nameEl = div.querySelector('.switch-name');
-        nameEl.addEventListener('click', () => editName(i));
+        checkbox.checked = state === 1;
+        div.querySelector('.toggle').classList.toggle('loading', loadingSw.has(i));
     });
+    // Remove excess items if relay count shrinks
+    while (list.children.length > data.relays.length) list.removeChild(list.lastChild);
 }
 
 // --- Name editing via popup ---

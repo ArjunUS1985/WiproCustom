@@ -8,7 +8,10 @@
 // Embedded web assets (PROGMEM) — served instead of filesystem
 // ================================================================
 
-static const char INDEX_HTML[] PROGMEM = R"=====(
+// INDEX_HEAD includes CSS + visible body shell (renders immediately)
+// INDEX_TAIL includes non-critical footer + deferred script
+
+static const char INDEX_HEAD[] PROGMEM = R"=====(
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,11 +35,6 @@ section h2{font-size:1.1rem;margin-bottom:14px;color:#e94560}
 .switch-name:hover{border-color:#0f3460;background:rgba(255,255,255,.05)}
 .switch-name.editing{border-color:#e94560;background:#1a1a2e;outline:0}
 .relay-controls{display:flex;align-items:center;gap:10px}
-.btn-sched{background:0;border:1px solid #0f3460;color:#aaa;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.8rem;white-space:nowrap}
-.btn-sched:hover{border-color:#e94560;color:#e94560}
-.btn-sched.active{border-color:#e94560;color:#e94560;background:rgba(233,69,96,.1)}
-.btn-gear{background:0;border:none;color:#666;cursor:pointer;font-size:1rem;padding:2px 4px;transition:color .2s}
-.btn-gear:hover{color:#e94560}
 .toggle{position:relative;width:64px;height:32px;cursor:pointer;flex-shrink:0}
 .toggle input{display:none}
 .slider{position:absolute;inset:0;background:#555;border-radius:32px;transition:.3s;box-shadow:inset 0 2px 4px rgba(0,0,0,.3)}
@@ -53,58 +51,6 @@ section h2{font-size:1.1rem;margin-bottom:14px;color:#e94560}
 .btn-secondary{background:#0f3460;color:#eee}
 .btn-danger{background:#c0392b;color:#fff}
 .btn-warning{background:#e67e22;color:#fff}
-.card-header{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
-.card-header h2{margin-bottom:0}
-.collapse-icon{font-size:1.2rem;transition:transform .3s;color:#888}
-.collapse-icon.open{transform:rotate(180deg)}
-.card-body{overflow:hidden;max-height:600px;transition:max-height .35s ease,opacity .3s ease;opacity:1}
-.card-body.collapsed{max-height:0;opacity:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0}
-.card-body.collapsed>*{display:none}
-.form-group{margin-bottom:12px}
-.form-group label{display:block;font-size:.85rem;margin-bottom:4px;color:#aaa}
-.form-group input,.form-group select{width:100%;padding:10px;border:1px solid #0f3460;border-radius:8px;background:#1a1a2e;color:#eee;font-size:.9rem}
-.form-group select{margin-bottom:8px}
-#btnScan{margin-bottom:8px}
-.schedule-section h3{font-size:1rem;color:#e94560;margin-bottom:10px}
-.schedule-list{margin-bottom:12px}
-.schedule-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#1a1a2e;border-radius:8px;margin-bottom:6px;font-size:.85rem;gap:8px}
-.schedule-item .sched-action{font-weight:700;padding:2px 8px;border-radius:4px;font-size:.75rem}
-.sched-action.on{background:rgba(39,174,96,.2);color:#27ae60}
-.sched-action.off{background:rgba(192,57,43,.2);color:#e74c3c}
-.schedule-item .sched-time{font-weight:600;color:#eee;font-size:.9rem}
-.schedule-item .sched-days{color:#888;font-size:.75rem;flex:1}
-.schedule-item .sched-del{background:0;border:none;color:#c0392b;cursor:pointer;font-size:1.1rem;padding:2px 6px;border-radius:4px}
-.schedule-item .sched-del:hover{background:rgba(192,57,43,.2)}
-.schedule-item.disabled{opacity:.5}
-.schedule-form{background:#1a1a2e;border-radius:8px;padding:12px}
-.schedule-form .form-row{display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
-.schedule-form .form-row label{display:block;font-size:.75rem;color:#aaa;margin-bottom:2px}
-.schedule-form select,.schedule-form input[type=time]{padding:8px;border:1px solid #0f3460;border-radius:6px;background:#16213e;color:#eee;font-size:.85rem}
-.schedule-form .day-grid{display:flex;gap:4px;flex-wrap:wrap}
-.schedule-form .day-btn{width:36px;height:36px;border-radius:50%;border:1px solid #0f3460;background:transparent;color:#888;font-size:.75rem;font-weight:600;cursor:pointer;transition:all .2s}
-.schedule-form .day-btn.active{background:#e94560;border-color:#e94560;color:#fff}
-.schedule-form .form-actions{display:flex;gap:8px;margin-top:10px}
-.schedule-form .form-actions .btn{flex:1;padding:8px;font-size:.85rem}
-.sched-empty{color:#666;font-size:.85rem;text-align:center;padding:16px;font-style:italic}
-.sched-error{color:#e74c3c;font-size:.8rem;margin-top:6px;display:none}
-.sched-error.show{display:block}
-.section-divider{border:none;border-top:1px solid #0f3460;margin:12px 0}
-.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:100}
-.modal-box{background:#16213e;border-radius:12px;padding:24px;max-width:340px;width:90%}
-.modal-box h3{color:#e94560;margin-bottom:16px;font-size:1.1rem}
-.poweron-option{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px;border-radius:8px;cursor:pointer;border:1px solid #0f3460;transition:all .2s}
-.poweron-option:hover{border-color:#e94560;background:rgba(233,69,96,.08)}
-.poweron-option.selected{border-color:#e94560;background:rgba(233,69,96,.15)}
-.poweron-option input[type=radio]{accent-color:#e94560}
-.poweron-option label{flex:1;cursor:pointer;font-size:.9rem}
-.poweron-desc{display:block;font-size:.75rem;color:#888;margin-top:2px}
-.modal-close{width:100%;margin-top:12px}
-.ota input[type=file]{display:block;margin-bottom:10px;color:#eee}
-#btnOta{width:100%;margin-bottom:10px}
-.progress-bar{width:100%;height:8px;background:#0f3460;border-radius:4px;overflow:hidden;margin-bottom:8px;display:none}
-.progress-bar.active{display:block}
-.progress-bar #otaBar{width:0%;height:100%;background:#e94560;transition:width .3s}
-#otaStatus{font-size:.85rem;color:#aaa;text-align:center}
 footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 .nav-link{color:#e94560;text-decoration:none;font-size:.9rem;font-weight:600;transition:opacity .2s}
 .nav-link:hover{opacity:.8;text-decoration:underline}
@@ -116,9 +62,12 @@ footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 <div class=container>
 <header><h1>⚡ Smart Strip</h1><div class=status-bar><span id=wifiStatus class=badge>Connecting...</span><span id=ipAddress class=badge>--</span><button id=btnRefresh class=badge-btn title="Refresh">🔄</button><a href=/settings class=badge-link>⚙</a></div></header>
 <section class=relays><h2>Switches</h2><div id=relayList></div><div class=relay-actions><button id=btnAllOn class="btn btn-primary">All On</button><button id=btnAllOff class="btn btn-danger">All Off</button></div></section>
+)=====";
+
+static const char INDEX_TAIL[] PROGMEM = R"=====(
 <footer><p style=text-align:center;margin-bottom:8px><a href=/settings class=nav-link>⚙ Settings</a></p><p><span id=localTime>--:--</span> &mdash; Smart Strip</p><p style=font-size:.7rem;color:#555;margin-top:4px>Developed by Arjun Bhattacharjee</p></footer>
 </div>
-<script src=/script.js></script>
+<script src=/script.js defer></script>
 </body>
 </html>
 )=====";
@@ -127,7 +76,10 @@ footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 // Settings page — separate from the main switch-control page
 // ================================================================
 
-static const char SETTINGS_HTML[] PROGMEM = R"=====(
+// SETTINGS_HEAD includes CSS + visible body shell (renders immediately)
+// SETTINGS_TAIL includes non-critical footer + deferred scripts
+
+static const char SETTINGS_HEAD[] PROGMEM = R"=====(
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -215,10 +167,12 @@ footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 <section class=wifi-config><div class=card-header id=wifiCardHeader><h2>🌐 WiFi Configuration</h2><span class=collapse-icon id=wifiCollapseIcon>▼</span></div><div class="card-body collapsed" id=wifiCardBody><div class=form-group><label>Available Networks</label><button id=btnScan class="btn btn-secondary">Scan</button><select id=scanResults></select></div><div class=form-group><label for=wifiSsid>SSID</label><input type=text id=wifiSsid placeholder="Enter SSID"></div><div class=form-group><label for=wifiPass>Password</label><input type=password id=wifiPass placeholder="Enter password"></div><button id=btnSaveWifi class="btn btn-primary">Save & Reboot</button><button id=btnResetWifi class="btn btn-danger">Reset WiFi</button></div></section>
 <section class=ota><h2>Firmware Update (OTA)</h2><p>Select a <code>.uf2</code> firmware file to upload.</p><input type=file id=otaFile accept=.uf2,.bin><button id=btnOta class="btn btn-warning">Upload Firmware</button><div id=otaProgress class=progress-bar><div id=otaBar></div></div><p id=otaStatus></p></section><section><div class=relay-actions><button id=btnRestart class="btn btn-secondary">🔄 Restart</button><button id=btnFactoryReset class="btn btn-danger">🗑 Factory Reset</button></div></section>
 <div id=powerOnModal class=modal-overlay style=display:none><div class=modal-box><h3>⚙ <span id=powerOnTitle>Switch</span></h3><div id=powerOnOptions></div><button class="btn btn-secondary modal-close" id=btnPowerOnClose>Close</button></div></div>
+)=====";
+
+static const char SETTINGS_TAIL[] PROGMEM = R"=====(
 <footer><p><a href=/ class=nav-link>← Back to Switches</a></p></footer>
 </div>
-<script src=/script.js></script>
-<script src=/settings.js></script>
+<script src=/settings.js defer></script>
 </body>
 </html>
 )=====";
@@ -231,8 +185,9 @@ static const char SCRIPT_JS[] PROGMEM = R"=====(
 const API='';let swNames=[];const loadingSw=new Set();
 async function fetchStatus(){try{const r=await fetch(API+'/api/status');const d=await r.json();updSt(d)}catch(e){document.getElementById('wifiStatus').textContent='Offline'}}
 function updSt(d){const w=document.getElementById('wifiStatus');if(d.wifi==='ap'){w.textContent='🔓 AP Mode';w.style.color='#e67e22'}else{w.textContent='📶 '+(d.ssid||'WiFi')+' ('+d.rssi+' dBm)';w.style.color='#2ecc71'}
-document.getElementById('ipAddress').textContent=d.ip;if(d.local_time)document.getElementById('localTime').textContent=d.local_time;swNames=d.names||['Switch 1','Switch 2','Switch 3','Switch 4'];const list=document.getElementById('relayList');list.innerHTML='';d.relays.forEach((s,i)=>{const div=document.createElement('div');div.className='relay-item';div.innerHTML='<div class=relay-left><span class=switch-name data-idx="'+i+'">'+(swNames[i]||'Switch '+(i+1))+'</span></div><div class=relay-controls><label class=toggle'+(loadingSw.has(i)?' loading':'')+'><input type=checkbox'+(s?' checked':'')+' data-idx="'+i+'"><span class=slider></span></label></div>';list.appendChild(div);div.querySelector('input').addEventListener('change',function(){setRelay(i,this.checked?1:0)})
-const ne=div.querySelector('.switch-name');ne.addEventListener('click',function(){const nn=prompt('Rename switch:',swNames[i]);if(nn&&nn.trim()&&nn.trim()!==swNames[i]){swNames[i]=nn.trim();ne.textContent=swNames[i];fetch(API+'/api/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:swNames})}).catch(e=>{})}})})}
+document.getElementById('ipAddress').textContent=d.ip;if(d.local_time)document.getElementById('localTime').textContent=d.local_time;swNames=d.names||['Switch 1','Switch 2','Switch 3','Switch 4'];const list=document.getElementById('relayList');d.relays.forEach((s,i)=>{let e=list.children[i];if(!e){e=document.createElement('div');e.className='relay-item';e.innerHTML='<div class=relay-left><span class=switch-name data-idx="'+i+'"></span></div><div class=relay-controls><label class=toggle><input type=checkbox data-idx="'+i+'"><span class=slider></span></label></div>';list.appendChild(e);e.querySelector('input').addEventListener('change',function(){setRelay(i,this.checked?1:0)});e.querySelector('.switch-name').addEventListener('click',function(){const nn=prompt('Rename switch:',swNames[i]);if(nn&&nn.trim()&&nn.trim()!==swNames[i]){swNames[i]=nn.trim();e.querySelector('.switch-name').textContent=swNames[i];fetch(API+'/api/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:swNames})}).catch(function(){})}})}
+e.querySelector('.switch-name').textContent=swNames[i]||'Switch '+(i+1);e.querySelector('input').checked=s===1;e.querySelector('.toggle').classList.toggle('loading',loadingSw.has(i))})
+while(list.children.length>d.relays.length)list.removeChild(list.lastChild)}
 async function setRelay(id,state){loadingSw.add(id);try{await fetch(API+'/api/relay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,state})});await fetchStatus()}catch(e){}loadingSw.delete(id);document.querySelectorAll('.toggle.loading').forEach(e=>e.classList.remove('loading'))}
 async function setAll(state){const ids=[0,1,2,3];ids.forEach(i=>loadingSw.add(i));document.getElementById('btnAllOn').disabled=true;document.getElementById('btnAllOff').disabled=true;try{await fetch(API+'/api/all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:state?1:0})});await fetchStatus()}catch(e){}loadingSw.clear();document.getElementById('btnAllOn').disabled=false;document.getElementById('btnAllOff').disabled=false;document.querySelectorAll('.toggle.loading').forEach(e=>e.classList.remove('loading'))}
 document.addEventListener('DOMContentLoaded',function(){document.getElementById('btnAllOn').addEventListener('click',function(){setAll(true)})
@@ -369,6 +324,7 @@ void WebPortal::handleClient() {
 // ============================================================
 
 void WebPortal::handleStatus() {
+    _server.sendHeader("Cache-Control", "no-cache, must-revalidate");
     String json = "{";
     json += "\"relays\":[";
     for (int i = 0; i < NUM_RELAYS; i++) {
@@ -996,9 +952,14 @@ void WebPortal::handleNotFound() {
         return;
     }
 
-    // Settings page route
+    // Settings page — streamed in parts for progressive render
     if (uri == "/settings" || uri == "/settings.html") {
-        _server.send_P(200, "text/html", SETTINGS_HTML);
+        _server.sendHeader("Cache-Control", "public, max-age=3600");
+        _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+        _server.send(200, "text/html", "");
+        _server.sendContent_P(SETTINGS_HEAD);
+        _server.sendContent_P(SETTINGS_TAIL);
+        _server.sendContent("");
         return;
     }
 
@@ -1006,5 +967,10 @@ void WebPortal::handleNotFound() {
     // This ensures any captive portal detection URL (captive.apple.com,
     // connectivitycheck.gstatic.com, etc.) serves our portal page,
     // triggering the OS captive portal assistant.
-    _server.send_P(200, "text/html", INDEX_HTML);
+    _server.sendHeader("Cache-Control", "public, max-age=3600");
+    _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    _server.send(200, "text/html", "");
+    _server.sendContent_P(INDEX_HEAD);
+    _server.sendContent_P(INDEX_TAIL);
+    _server.sendContent("");
 }
