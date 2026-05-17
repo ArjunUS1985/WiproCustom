@@ -233,3 +233,18 @@ void RelayController::loadPowerOn() {
 void RelayController::savePowerOn() {
     saveNames();  // saves everything together
 }
+
+void RelayController::clearConfig() {
+    Serial.println(F("Relay: Erasing saved config..."));
+    Flash.eraseSector(RELAY_CFG_FLASH_OFFSET);
+    // Reset in-memory state to defaults
+    const char* defaults[] = DEFAULT_SWITCH_NAMES;
+    for (uint8_t i = 0; i < NUM_RELAYS; i++) {
+        _relays[i] = false;
+        digitalWrite(RELAY_PINS[i], RELAY_INACTIVE_STATE);
+        strncpy(_names[i], defaults[i], SWITCH_NAME_MAX_LEN - 1);
+        _names[i][SWITCH_NAME_MAX_LEN - 1] = '\0';
+        _powerOn[i] = POWER_ON_OFF;
+    }
+    Serial.println(F("Relay: Config cleared — defaults restored"));
+}

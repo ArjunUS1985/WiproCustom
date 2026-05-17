@@ -111,7 +111,7 @@ footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 <section class=relays><h2>Switches</h2><div id=relayList></div><div class=relay-actions><button id=btnAllOn class="btn btn-primary">All On</button><button id=btnAllOff class="btn btn-danger">All Off</button></div></section>
 <section id=scheduleSection class=schedule-section style=display:none><h2>Schedule: <span id=schedSwitchName></span></h2><div id=scheduleList class=schedule-list></div><div class=schedule-form><div class=form-row><div><label>Action</label><select id=schedAction><option value=1>Turn ON</option><option value=0>Turn OFF</option></select></div><div><label>Time</label><input type=time id=schedTime value=08:00></div></div><div class=form-row><label>Days of Week</label><div class=day-grid id=schedDays><button class=day-btn data-day=1>Mo</button><button class=day-btn data-day=2>Tu</button><button class=day-btn data-day=3>We</button><button class=day-btn data-day=4>Th</button><button class=day-btn data-day=5>Fr</button><button class=day-btn data-day=6>Sa</button><button class=day-btn data-day=7>Su</button></div></div><p id=schedError class=sched-error></p><div class=form-actions><button id=btnSchedAdd class="btn btn-primary">Add Event</button><button id=btnSchedCancel class="btn btn-secondary">Cancel</button></div></div></section>
 <section class=wifi-config><div class=card-header id=wifiCardHeader><h2>🌐 WiFi Configuration</h2><span class=collapse-icon id=wifiCollapseIcon>▼</span></div><div class="card-body collapsed" id=wifiCardBody><div class=form-group><label>Available Networks</label><button id=btnScan class="btn btn-secondary">Scan</button><select id=scanResults></select></div><div class=form-group><label for=wifiSsid>SSID</label><input type=text id=wifiSsid placeholder="Enter SSID"></div><div class=form-group><label for=wifiPass>Password</label><input type=password id=wifiPass placeholder="Enter password"></div><button id=btnSaveWifi class="btn btn-primary">Save & Reboot</button><button id=btnResetWifi class="btn btn-danger">Reset WiFi</button></div></section>
-<section class=ota><h2>Firmware Update (OTA)</h2><p>Select a <code>.uf2</code> firmware file to upload.</p><input type=file id=otaFile accept=.uf2,.bin><button id=btnOta class="btn btn-warning">Upload Firmware</button><div id=otaProgress class=progress-bar><div id=otaBar></div></div><p id=otaStatus></p></section><section><button id=btnRestart class="btn btn-secondary" style=margin-top:0>🔄 Restart Device</button></section>
+<section class=ota><h2>Firmware Update (OTA)</h2><p>Select a <code>.uf2</code> firmware file to upload.</p><input type=file id=otaFile accept=.uf2,.bin><button id=btnOta class="btn btn-warning">Upload Firmware</button><div id=otaProgress class=progress-bar><div id=otaBar></div></div><p id=otaStatus></p></section><section><div class=relay-actions><button id=btnRestart class="btn btn-secondary">🔄 Restart</button><button id=btnFactoryReset class="btn btn-danger">🗑 Factory Reset</button></div></section>
 <div id=powerOnModal class=modal-overlay style=display:none><div class=modal-box><h3>⚙ <span id=powerOnTitle>Switch</span></h3><div id=powerOnOptions></div><button class="btn btn-secondary modal-close" id=btnPowerOnClose>Close</button></div></div>
 <footer><p><span id=localTime>--:--</span> &mdash; Smart Strip</p><p style=font-size:.7rem;color:#555;margin-top:4px>Developed by Arjun Bhattacharjee</p></footer>
 </div>
@@ -123,8 +123,8 @@ document.getElementById('ipAddress').textContent=d.ip;if(d.local_time)document.g
 const ne=div.querySelector('.switch-name');ne.addEventListener('click',function(){const nn=prompt('Rename switch:',swNames[i]);if(nn&&nn.trim()&&nn.trim()!==swNames[i]){swNames[i]=nn.trim();ne.textContent=swNames[i];fetch(API+'/api/names',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:swNames})}).catch(e=>{})}})
 div.querySelector('.btn-sched').addEventListener('click',function(){openSched(i)})
 div.querySelector('.btn-gear').addEventListener('click',function(){openPowerOn(i)})})}
-async function setRelay(id,state){await fetch(API+'/api/relay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,state})});fetchStatus()}
-async function setAll(state){await fetch(API+'/api/all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:state?1:0})});fetchStatus()}
+async function setRelay(id,state){await fetch(API+'/api/relay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,state})})}
+async function setAll(state){await fetch(API+'/api/all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:state?1:0})})}
 async function scanWifi(){const sel=document.getElementById('scanResults');sel.innerHTML='<option>Scanning...</option>';try{const r=await fetch(API+'/api/wifi/scan');const n=await r.json();sel.innerHTML='';n.forEach(net=>{const o=document.createElement('option');o.value=net.ssid;o.textContent=net.ssid+' ('+net.rssi+' dBm)';sel.appendChild(o)});if(n.length===0)sel.innerHTML='<option>No networks found</option>'}catch(e){sel.innerHTML='<option>Scan failed</option>'}}
 async function saveWifi(){const ssid=document.getElementById('wifiSsid').value.trim();const pass=document.getElementById('wifiPass').value.trim();if(!ssid)return alert('Enter an SSID');try{const r=await fetch(API+'/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid,pass})});const d=await r.json();if(d.rebooting)document.getElementById('wifiStatus').textContent='Rebooting...'}catch(e){alert('Failed to save WiFi')}}
 async function resetWifi(){if(!confirm('Clear WiFi config & enter AP mode?'))return;try{const r=await fetch(API+'/api/reset',{method:'POST'});const d=await r.json();if(d.rebooting)document.getElementById('wifiStatus').textContent='Rebooting...'}catch(e){alert('Failed to reset WiFi')}}
@@ -162,6 +162,7 @@ document.getElementById('btnSchedCancel').addEventListener('click',closeSched)
 document.querySelectorAll('.day-btn').forEach(function(b){b.addEventListener('click',function(){const d=parseInt(b.dataset.day);if(selDays&dayB(d)){selDays&=~dayB(d);b.classList.remove('active')}else{selDays|=dayB(d);b.classList.add('active')}})})
 document.getElementById('btnOta').addEventListener('click',startOta)
 document.getElementById('btnRestart').addEventListener('click',function(){if(confirm('Restart device?')){fetch(API+'/api/restart',{method:'POST'}).catch(e=>{});document.getElementById('wifiStatus').textContent='Restarting...'}})
+document.getElementById('btnFactoryReset').addEventListener('click',function(){if(confirm('FACTORY RESET — all settings, WiFi config, and switch names will be erased. Continue?')){fetch(API+'/api/factory_reset',{method:'POST'}).catch(e=>{});document.getElementById('wifiStatus').textContent='Factory resetting...'}})
 document.getElementById('scanResults').addEventListener('change',function(){document.getElementById('wifiSsid').value=this.value})
 fetchStatus();setInterval(fetchStatus,2000)})
 </script>
@@ -214,7 +215,10 @@ void WebPortal::begin() {
         [this]() { handleOtaUploadFile(); }
     );
 
-    // --- Static files (catch-all) ---
+    // --- Factory reset ---
+    _server.on("/api/factory_reset", HTTP_POST, [this]() { handleFactoryReset(); });
+
+    // --- Restart ---
     _server.on("/api/restart", HTTP_POST, [this]() {
         _server.send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
         _server.enableDelay(false);
@@ -391,6 +395,16 @@ void WebPortal::handleWifiScan() {
 
 void WebPortal::handleReset() {
     _wifi.clearCredentials();
+    _server.send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
+    _server.enableDelay(false);
+    delay(500);
+    ESP.restart();
+}
+
+void WebPortal::handleFactoryReset() {
+    Serial.println(F("Web: Factory reset requested"));
+    _wifi.clearCredentials();
+    _relays.clearConfig();
     _server.send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
     _server.enableDelay(false);
     delay(500);

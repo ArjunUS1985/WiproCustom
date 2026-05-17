@@ -114,7 +114,6 @@ async function setRelay(id, state) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, state })
     });
-    fetchStatus();  // Re-sync UI immediately after toggle
 }
 
 async function setAll(state) {
@@ -123,7 +122,6 @@ async function setAll(state) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ state: state ? 1 : 0 })
     });
-    fetchStatus();
 }
 
 // --- WiFi scan ---
@@ -433,6 +431,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (confirm('Restart device?')) {
             fetch(`${API_BASE}/api/restart`, { method: 'POST' }).catch(e => {});
             document.getElementById('wifiStatus').textContent = 'Restarting...';
+        }
+    });
+
+    // Factory Reset
+    document.getElementById('btnFactoryReset').addEventListener('click', () => {
+        if (confirm('FACTORY RESET — all settings, WiFi config, and switch names will be erased. Continue?')) {
+            fetch(`${API_BASE}/api/factory_reset`, { method: 'POST' }).catch(e => {});
+            document.getElementById('wifiStatus').textContent = 'Factory resetting...';
         }
     });
 

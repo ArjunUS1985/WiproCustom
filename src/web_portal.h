@@ -39,6 +39,7 @@ private:
     void handleWifiConfig();
     void handleWifiScan();
     void handleReset();
+    void handleFactoryReset();
     void handleOtaUpload();
     void handleOtaUploadFile();
     void handleNotFound();

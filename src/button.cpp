@@ -1,6 +1,6 @@
 #include "button.h"
 
-bool ButtonHandler::checkBootApReset() {
+bool ButtonHandler::checkBootFactoryReset() {
     pinMode(BUTTON_PIN, INPUT_PULLUP);
 
     if (digitalRead(BUTTON_PIN) != LOW) {
@@ -14,6 +14,13 @@ bool ButtonHandler::checkBootApReset() {
             return false;
         }
     }
+
+    // Button held 5s at boot — glow LED for 5s to confirm factory reset
+    Serial.println(F("Btn: 5s hold at boot — factory reset confirmed"));
+    pinMode(LED_PIN, OUTPUT);
+    digitalWrite(LED_PIN, LOW);   // Active-LOW: LOW = on
+    delay(5000);
+    digitalWrite(LED_PIN, HIGH);  // Off
 
     return true;
 }
@@ -47,15 +54,11 @@ ButtonEvent ButtonHandler::poll() {
             break;
 
         case PRESSED:
-            if (now - _pressStart >= BOOT_AP_HOLD_MS) {
-                _state = RELEASED;
-                _lastChange = now;
-                Serial.println(F("Btn: Long hold — reboot"));
-                return BUTTON_LONG_HOLD;
-            }
             if (!reading) {
+                // Short press — released before 5s hold
                 _state = RELEASED;
                 _lastChange = now;
+                return BUTTON_SHORT_PRESS;
             }
             break;
 

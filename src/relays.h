@@ -44,6 +44,9 @@ public:
     // Apply power-on behavior (call after time sync)
     void applyPowerOnBehavior();
 
+    // Factory reset — erase saved config from flash
+    void clearConfig();
+
 private:
     bool _relays[NUM_RELAYS] = { false };
     char _names[NUM_RELAYS][SWITCH_NAME_MAX_LEN];

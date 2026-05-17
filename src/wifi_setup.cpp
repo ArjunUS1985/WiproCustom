@@ -1,67 +1,220 @@
 #include "wifi_setup.h"
 #include <WiFi.h>
 
-#define STA_TIMEOUT_MS   15000   // connect attempt timeout
-#define STA_RETRY_MS     30000   // retry STA connection every 30s
+#define STA_TIMEOUT_MS   15000   // connect attempt timeout (blocking)
+#define STA_RETRY_MS     30000   // retry interval in AP_WITH_STA_RETRY state
 
 static Settings settings;
+
+// ============================================================
+// begin() — initial state based on saved creds
+// ============================================================
 
 void WifiManager::begin(bool forceAp) {
     WiFi.mode(WIFI_OFF);
     delay(100);
 
     if (forceAp) {
+        Serial.println(F("WiFi: Force AP mode"));
+        _state = WifiState::AP_ONLY;
+        _apActive = true;
+        _staRetryCount = 0;
         enterApMode();
         return;
     }
 
     String ssid, pass;
-    if (loadCredentials(ssid, pass)) {
-        // Try STA — if it connects, AP stays off
-        if (connectSta(ssid, pass)) {
-            _apMode = false;
-            // Pure STA mode
-            WiFi.mode(WIFI_STA);
-            WiFi.setAutoReconnect(true);
-            return;
-        }
+    if (!loadCredentials(ssid, pass)) {
+        // No saved creds — pure AP, no STA activity at all
+        Serial.println(F("WiFi: No saved credentials — pure AP mode"));
+        _state = WifiState::AP_ONLY;
+        _apActive = true;
+        _staRetryCount = 0;
+        enterApMode();
+        return;
     }
 
-    // STA failed or no creds — start AP+STA concurrent
-    enterApMode();
+    // Have credentials — attempt STA (pure STA, no AP)
+    _state = WifiState::STA_CONNECTING;
+    _apActive = false;
+    _staRetryCount = 0;
+    _lastStaAttempt = 0;
+
+    // First attempt is blocking (so we don't hang setup forever in a weird state)
+    if (connectSta(ssid, pass)) {
+        _state = WifiState::STA_CONNECTED;
+        _apActive = false;
+        _staRetryCount = 0;
+        WiFi.setAutoReconnect(true);
+        Serial.println(F("WiFi: Initial connection OK — pure STA mode"));
+        return;
+    }
+
+    // First attempt failed — tick() handles retries 2-5 in pure STA,
+    // then transitions to AP_WITH_STA_RETRY after 5 total failures.
+    _staRetryCount = 1;
+    _lastStaAttempt = millis();
+    Serial.printf("WiFi: Initial connect failed (attempt 1/%d) — retrying in background\n",
+                  MAX_STA_RETRIES);
 }
+
+// ============================================================
+// tick() — WiFi state machine
+// ============================================================
 
 void WifiManager::tick() {
-    // If already connected to STA, nothing to do
-    if (WiFi.status() == WL_CONNECTED) return;
-
-    // Only retry if in AP+STA mode with saved credentials
-    if (!_apMode) return;
-    String ssid, pass;
-    if (!loadCredentials(ssid, pass)) return;
-
     unsigned long now = millis();
-    if (now - _lastStaRetry < STA_RETRY_MS) return;
-    _lastStaRetry = now;
 
-    Serial.println(F("WiFi: Retrying STA connection..."));
-    // Don't block — non-blocking connect attempt
-    WiFi.mode(WIFI_AP_STA);
-    WiFi.begin(ssid.c_str(), pass.c_str());
+    switch (_state) {
 
-    // Quick non-blocking check (500ms)
-    unsigned long start = millis();
-    while (millis() - start < 500) {
+    // ── STA_CONNECTED ─────────────────────────────────────────
+    case WifiState::STA_CONNECTED: {
         if (WiFi.status() == WL_CONNECTED) {
-            Serial.println();
-            Serial.println(F("WiFi: Reconnected!"));
+            _lastStaAttempt = now;
+            return;
+        }
+        // WiFi lost — start reconnection attempts (pure STA, no AP)
+        Serial.println(F("WiFi: Connection lost — reconnecting (pure STA)"));
+        _state = WifiState::STA_CONNECTING;
+        _staRetryCount = 0;
+        _apActive = false;
+        _lastStaAttempt = 0;   // triggers immediate attempt
+        break;
+    }
+
+    // ── STA_CONNECTING ────────────────────────────────────────
+    case WifiState::STA_CONNECTING: {
+        // If a blocking connectSta() is running, it will report success via
+        // WiFi.status() — check first.
+        if (WiFi.status() == WL_CONNECTED) {
+            Serial.println(F("WiFi: Connected (pure STA)"));
+            _state = WifiState::STA_CONNECTED;
+            _staRetryCount = 0;
+            _apActive = false;
             WiFi.setAutoReconnect(true);
             return;
         }
-        delay(10);
+
+        // If this is the very first tick (lastStaAttempt == 0), start STA now
+        String ssid, pass;
+        if (!loadCredentials(ssid, pass)) {
+            // Credentials vanished (shouldn't happen) — fall back to AP
+            Serial.println(F("WiFi: Credentials lost — entering AP mode"));
+            _state = WifiState::AP_ONLY;
+            _apActive = true;
+            enterApMode();
+            return;
+        }
+
+        if (_lastStaAttempt == 0) {
+            _lastStaAttempt = now;
+            tryConnectSta();
+            return;
+        }
+
+        // Wait for timeout before declaring failure
+        if (now - _lastStaAttempt < STA_TIMEOUT_MS) return;
+
+        // Timeout — check once more, then count as failure
+        if (WiFi.status() == WL_CONNECTED) {
+            Serial.println(F("WiFi: Connected (pure STA)"));
+            _state = WifiState::STA_CONNECTED;
+            _staRetryCount = 0;
+            _apActive = false;
+            WiFi.setAutoReconnect(true);
+            return;
+        }
+
+        _staRetryCount++;
+        Serial.printf("WiFi: STA attempt %d/%d failed\n",
+                      _staRetryCount, MAX_STA_RETRIES);
+
+        if (_staRetryCount >= MAX_STA_RETRIES) {
+            // 5 failures — enable AP but keep trying STA periodically
+            Serial.println(F("WiFi: Max retries reached — enabling AP + background STA"));
+            _state = WifiState::AP_WITH_STA_RETRY;
+            _apActive = true;
+            _lastStaAttempt = now;
+            enterApMode();
+            return;
+        }
+
+        // Retry again in pure STA mode
+        _lastStaAttempt = now;
+        tryConnectSta();
+        break;
     }
-    Serial.println(F("WiFi: STA still unavailable"));
+
+    // ── AP_WITH_STA_RETRY ─────────────────────────────────────
+    case WifiState::AP_WITH_STA_RETRY: {
+        if (now - _lastStaAttempt < STA_RETRY_MS) return;
+        _lastStaAttempt = now;
+
+        Serial.println(F("WiFi: Stopping AP to try STA connection..."));
+
+        // Stop AP temporarily
+        stopApInternal();
+        _apActive = false;
+
+        // Try STA (pure STA mode)
+        String ssid, pass;
+        if (!loadCredentials(ssid, pass)) {
+            // Credentials lost while in AP_WITH_STA_RETRY — stay in AP only
+            Serial.println(F("WiFi: Credentials lost — pure AP mode"));
+            _state = WifiState::AP_ONLY;
+            _apActive = true;
+            enterApMode();
+            return;
+        }
+
+        WiFi.mode(WIFI_STA);
+        WiFi.begin(ssid.c_str(), pass.c_str());
+
+        // Wait for the connection attempt
+        unsigned long start = millis();
+        while (millis() - start < STA_TIMEOUT_MS) {
+            if (WiFi.status() == WL_CONNECTED) {
+                Serial.println();
+                Serial.println(F("WiFi: Reconnected via background STA!"));
+                _state = WifiState::STA_CONNECTED;
+                _staRetryCount = 0;
+                _apActive = false;
+                WiFi.setAutoReconnect(true);
+                Serial.print(F("WiFi: IP address: "));
+                Serial.println(WiFi.localIP());
+                return;   // AP stays off
+            }
+            delay(200);
+        }
+
+        // STA still unavailable — restart AP
+        Serial.println(F("WiFi: STA still unavailable — restarting AP"));
+        _apActive = true;
+        enterApMode();
+        break;
+    }
+
+    // ── AP_ONLY ───────────────────────────────────────────────
+    case WifiState::AP_ONLY: {
+        // AP is running, no STA activity. Check if creds were saved
+        // via the web portal (device will reboot, but check anyway).
+        String ssid, pass;
+        if (loadCredentials(ssid, pass)) {
+            Serial.println(F("WiFi: Credentials detected — switching to STA mode"));
+            _state = WifiState::STA_CONNECTING;
+            _staRetryCount = 0;
+            _apActive = false;
+            stopApInternal();
+            _lastStaAttempt = 0;   // immediate attempt on next tick
+        }
+        break;
+    }
+    }
 }
+
+// ============================================================
+// Credential helpers
+// ============================================================
 
 bool WifiManager::loadCredentials(String& ssid, String& pass) {
     if (!settings.load()) return false;
@@ -85,6 +238,10 @@ bool WifiManager::hasCredentials() {
 bool WifiManager::isStaConnected() const {
     return (WiFi.status() == WL_CONNECTED);
 }
+
+// ============================================================
+// connectSta() — blocking STA connect (used only for first attempt)
+// ============================================================
 
 bool WifiManager::connectSta(const String& ssid, const String& pass) {
     Serial.print(F("WiFi: Connecting to \""));
@@ -115,10 +272,28 @@ bool WifiManager::connectSta(const String& ssid, const String& pass) {
     return false;
 }
 
+// ============================================================
+// tryConnectSta() — non-blocking STA start
+// ============================================================
+
+void WifiManager::tryConnectSta() {
+    String ssid, pass;
+    if (!loadCredentials(ssid, pass)) return;
+
+    Serial.printf("WiFi: Trying STA (attempt %d/%d)...\n",
+                  _staRetryCount + 1, MAX_STA_RETRIES);
+
+    WiFi.mode(WIFI_STA);       // Pure STA — no AP
+    WiFi.begin(ssid.c_str(), pass.c_str());
+}
+
+// ============================================================
+// AP management — pure AP (no STA simultaneously)
+// ============================================================
+
 void WifiManager::enterApMode() {
-    _apMode = true;
-    // AP + STA concurrent — captive portal on AP, periodic STA retry
-    WiFi.mode(WIFI_AP_STA);
+    _apActive = true;
+    WiFi.mode(WIFI_AP);   // Pure AP — no STA
 
     IPAddress local_ip(192, 168, 4, 1);
     IPAddress gateway(192, 168, 4, 1);
@@ -133,15 +308,28 @@ void WifiManager::enterApMode() {
     String apSsid = "PowerStrip-" + suffix;
     WiFi.softAP(apSsid.c_str(), NULL, 1, false, 4);
 
-    Serial.printf("WiFi: AP mode \"%s\" + periodic STA retry\n", apSsid.c_str());
+    const char* stateLabel =
+        (_state == WifiState::AP_ONLY) ? "AP only" :
+        (_state == WifiState::AP_WITH_STA_RETRY) ? "AP + background STA retry" : "AP";
+    Serial.printf("WiFi: AP mode \"%s\" (%s)\n", apSsid.c_str(), stateLabel);
+}
+
+void WifiManager::stopApInternal() {
+    if (!_apActive) return;
+    WiFi.softAPdisconnect(true);
+    _apActive = false;
 }
 
 void WifiManager::stopAp() {
-    if (!_apMode) return;
+    if (!_apActive) return;
     Serial.println(F("WiFi: STA connected — stopping AP"));
-    WiFi.softAPdisconnect(true);  // Disconnect and disable AP
-    _apMode = false;
+    WiFi.softAPdisconnect(true);
+    _apActive = false;
 }
+
+// ============================================================
+// Network info helpers
+// ============================================================
 
 String WifiManager::scanNetworks() {
     int n = WiFi.scanNetworks();
@@ -156,7 +344,7 @@ String WifiManager::scanNetworks() {
 
 String WifiManager::getIp() const {
     char buf[16];
-    if (_apMode) {
+    if (_apActive) {
         IPAddress ip = WiFi.softAPIP();
         snprintf(buf, sizeof(buf), "%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
         return String(buf);
@@ -167,7 +355,7 @@ String WifiManager::getIp() const {
 }
 
 int WifiManager::getRssi() const {
-    if (_apMode && WiFi.status() != WL_CONNECTED) return 0;
+    if (_apActive && WiFi.status() != WL_CONNECTED) return 0;
     return WiFi.RSSI();
 }
 

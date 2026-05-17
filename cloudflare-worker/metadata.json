@@ -1,0 +1,11 @@
+{
+  "body_part": "script",
+  "compatibility_date": "2025-05-17",
+  "bindings": [
+    {
+      "type": "kv_namespace",
+      "name": "DEVICES",
+      "namespace_id": "daa162ac4b6f4185a6679a151a3b93a8"
+    }
+  ]
+}

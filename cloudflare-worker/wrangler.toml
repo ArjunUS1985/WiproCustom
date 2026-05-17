@@ -1,0 +1,23 @@
+name = "powerstrip-registry"
+main = "worker.js"
+compatibility_date = "2025-05-17"
+
+# ── KV Namespace Binding ────────────────────────────────────────────
+# Create it first:
+#   npx wrangler kv:namespace create DEVICES
+# Then replace the id below with the output.
+[[kv_namespaces]]
+binding = "DEVICES"
+id = "daa162ac4b6f4185a6679a151a3b93a8"
+
+# ── Route ───────────────────────────────────────────────────────────
+# registry.myhomedevices.uk/* -> powerstrip-registry
+# Set up in Cloudflare Dashboard: Workers & Pages > powerstrip-registry > Triggers > Custom Domain
+routes = [
+  { pattern = "registry.myhomedevices.uk/*", script = "powerstrip-registry" }
+]
+
+# ── Secret environment variables ────────────────────────────────────
+# These are set via API secrets — NOT stored in this file:
+#   WRITE_TOKEN = c2a66ac31028019154d86fa671618094cbc1247c64e646a9
+#   READ_TOKEN  = 92b3b341f7d95d1bd954b2b63fb30e8975f49fe2656ee171
