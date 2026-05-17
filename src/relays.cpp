@@ -16,7 +16,7 @@ void RelayController::begin() {
         _relays[i] = false;
         strncpy(_names[i], defaults[i], SWITCH_NAME_MAX_LEN - 1);
         _names[i][SWITCH_NAME_MAX_LEN - 1] = '\0';
-        _powerOn[i] = POWER_ON_OFF;
+        _powerOn[i] = POWER_ON_LAST;
     }
     loadNames();
     loadPowerOn();
@@ -244,7 +244,7 @@ void RelayController::clearConfig() {
         digitalWrite(RELAY_PINS[i], RELAY_INACTIVE_STATE);
         strncpy(_names[i], defaults[i], SWITCH_NAME_MAX_LEN - 1);
         _names[i][SWITCH_NAME_MAX_LEN - 1] = '\0';
-        _powerOn[i] = POWER_ON_OFF;
+        _powerOn[i] = POWER_ON_LAST;
     }
     Serial.println(F("Relay: Config cleared — defaults restored"));
 }
