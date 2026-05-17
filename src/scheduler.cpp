@@ -5,6 +5,11 @@
 #define SCHED_FLASH_OFFSET (800 * 1024)  // 0xC8000
 #define SCHED_MAGIC 0x53434831  // "SCH1"
 
+// Static buffer for flash I/O — avoids heap fragmentation
+#define SCHED_HDR_SIZE  (sizeof(uint32_t) * 2 + sizeof(uint8_t))
+#define SCHED_MAX_BUF   (SCHED_HDR_SIZE + MAX_SCHED_EVENTS * sizeof(ScheduleEvent))
+static uint8_t _schedFlashBuf[SCHED_MAX_BUF];
+
 Scheduler::Scheduler() : _count(0), _lastFiredMinute(-1), _timeSynced(false),
     _lastHour(0), _lastMinute(0), _lastWeekday(0), _onEvent(nullptr) {
     memset(_events, 0, sizeof(_events));
@@ -38,15 +43,9 @@ bool Scheduler::load() {
 
     if (_count > 0) {
         size_t dataSize = _count * sizeof(ScheduleEvent);
-        uint8_t* data = (uint8_t*)malloc(dataSize);
-        if (!data) {
-            Serial.println(F("Sched: malloc failed"));
-            _count = 0;
-            return false;
-        }
+        uint8_t* data = _schedFlashBuf + sizeof(hdr);
         Flash.readBlock(SCHED_FLASH_OFFSET + sizeof(hdr), data, dataSize);
         memcpy(_events, data, dataSize);
-        free(data);
     }
 
     Serial.printf("Sched: Loaded %d events\n", _count);
@@ -64,9 +63,9 @@ void Scheduler::save() {
     size_t dataSize = _count * sizeof(ScheduleEvent);
     size_t totalSize = sizeof(hdr) + dataSize;
 
-    uint8_t* buf = (uint8_t*)malloc(totalSize);
-    if (!buf) {
-        Serial.println(F("Sched: malloc failed"));
+    uint8_t* buf = _schedFlashBuf;
+    if (sizeof(_schedFlashBuf) < totalSize) {
+        Serial.println(F("Sched: buffer overflow"));
         return;
     }
 
@@ -75,7 +74,6 @@ void Scheduler::save() {
 
     Flash.eraseSector(SCHED_FLASH_OFFSET);
     Flash.writeBlock(SCHED_FLASH_OFFSET, buf, totalSize);
-    free(buf);
 
     Serial.printf("Sched: Saved %d events\n", _count);
 }

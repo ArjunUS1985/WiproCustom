@@ -2,7 +2,7 @@
 #include <WiFi.h>
 
 #define STA_TIMEOUT_MS   15000   // connect attempt timeout (blocking)
-#define STA_RETRY_MS     30000   // retry interval in AP_WITH_STA_RETRY state
+#define STA_RETRY_MS     300000   // retry interval in AP_WITH_STA_RETRY state (5 min)
 
 static Settings settings;
 

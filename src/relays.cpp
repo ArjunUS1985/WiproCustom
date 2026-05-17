@@ -7,6 +7,9 @@
 #define RELAY_CFG_MAGIC 0x524C5931  // "RLY1"
 #define RELAY_CFG_BUF_SIZE (sizeof(uint32_t) * 2 + NUM_RELAYS * (SWITCH_NAME_MAX_LEN - 1) + NUM_RELAYS + NUM_RELAYS)
 
+// Static buffer for flash I/O — avoids heap fragmentation
+static uint8_t _relayFlashBuf[RELAY_CFG_BUF_SIZE];
+
 void RelayController::begin() {
     const char* defaults[] = DEFAULT_SWITCH_NAMES;
     _behaviorApplied = false;
@@ -130,8 +133,8 @@ void RelayController::_doFlush() {
     size_t dataSize = sizeof(uint32_t) * 2 + NUM_RELAYS * (SWITCH_NAME_MAX_LEN - 1) + NUM_RELAYS + NUM_RELAYS;
     if (Flash.getSize() < RELAY_CFG_FLASH_OFFSET + dataSize) return;
 
-    uint8_t* buf = (uint8_t*)malloc(dataSize);
-    if (!buf) return;
+    uint8_t* buf = _relayFlashBuf;
+    if (sizeof(_relayFlashBuf) < dataSize) return;
     memset(buf, 0, dataSize);
 
     uint32_t magic = RELAY_CFG_MAGIC;
@@ -155,18 +158,15 @@ void RelayController::_doFlush() {
 
     Flash.eraseSector(RELAY_CFG_FLASH_OFFSET);
     Flash.writeBlock(RELAY_CFG_FLASH_OFFSET, buf, dataSize);
-    free(buf);
 }
 
 void RelayController::loadNames() {
     if (Flash.getSize() < RELAY_CFG_FLASH_OFFSET + RELAY_CFG_BUF_SIZE) return;
 
-    uint8_t* buf = (uint8_t*)malloc(RELAY_CFG_BUF_SIZE);
-    if (!buf) return;
+    uint8_t* buf = _relayFlashBuf;
 
     if (!Flash.readBlock(RELAY_CFG_FLASH_OFFSET, buf, RELAY_CFG_BUF_SIZE)) {
         Serial.println(F("Relay: Read failed"));
-        free(buf);
         return;
     }
 
@@ -174,7 +174,6 @@ void RelayController::loadNames() {
     memcpy(&magic, buf, sizeof(magic));
     if (magic != RELAY_CFG_MAGIC) {
         Serial.println(F("Relay: No saved data"));
-        free(buf);
         return;
     }
 
@@ -185,7 +184,6 @@ void RelayController::loadNames() {
         offset += SWITCH_NAME_MAX_LEN - 1;
     }
     Serial.println(F("Relay: Names loaded"));
-    free(buf);
 }
 
 void RelayController::saveNames() {
@@ -195,18 +193,15 @@ void RelayController::saveNames() {
 void RelayController::loadPowerOn() {
     if (Flash.getSize() < RELAY_CFG_FLASH_OFFSET + RELAY_CFG_BUF_SIZE) return;
 
-    uint8_t* buf = (uint8_t*)malloc(RELAY_CFG_BUF_SIZE);
-    if (!buf) return;
+    uint8_t* buf = _relayFlashBuf;
 
     if (!Flash.readBlock(RELAY_CFG_FLASH_OFFSET, buf, RELAY_CFG_BUF_SIZE)) {
-        free(buf);
         return;
     }
 
     uint32_t magic;
     memcpy(&magic, buf, sizeof(magic));
     if (magic != RELAY_CFG_MAGIC) {
-        free(buf);
         return;
     }
 
@@ -219,7 +214,6 @@ void RelayController::loadPowerOn() {
         _relays[i] = buf[offset++] ? true : false;
     }
     Serial.println(F("Relay: Power-on & state loaded"));
-    free(buf);
 }
 
 void RelayController::savePowerOn() {

@@ -163,7 +163,7 @@ footer{text-align:center;font-size:.75rem;color:#555;margin-top:20px}
 <body>
 <div class=container>
 <header><h1>⚙ Settings</h1><div class=status-bar><a href=/ class=nav-link>← Back to Switches</a></div></header>
-<section id=scheduleSection class=schedule-section><div class=form-group><label for=schedSwitchSelect>Switch</label><select id=schedSwitchSelect><option value=0>Switch 1</option><option value=1>Switch 2</option><option value=2>Switch 3</option><option value=3>Switch 4</option></select><button id=btnOpenSched class="btn btn-secondary" style=margin-top:6px>Manage Schedule</button></div><h2>Schedule: <span id=schedSwitchName></span></h2><div id=scheduleList class=schedule-list></div><div class=schedule-form><div class=form-row><div><label>Action</label><select id=schedAction><option value=1>Turn ON</option><option value=0>Turn OFF</option></select></div><div><label>Time</label><input type=time id=schedTime value=08:00></div></div><div class=form-row><label>Days of Week</label><div class=day-grid id=schedDays><button class=day-btn data-day=1>Mo</button><button class=day-btn data-day=2>Tu</button><button class=day-btn data-day=3>We</button><button class=day-btn data-day=4>Th</button><button class=day-btn data-day=5>Fr</button><button class=day-btn data-day=6>Sa</button><button class=day-btn data-day=7>Su</button></div></div><p id=schedError class=sched-error></p><div class=form-actions><button id=btnSchedAdd class="btn btn-primary">Add Event</button><button id=btnSchedCancel class="btn btn-secondary">Cancel</button></div></div></section>
+<section id=scheduleSection class=schedule-section><div class=form-group><label for=schedSwitchSelect>Switch</label><select id=schedSwitchSelect><option value=0>Switch 1</option><option value=1>Switch 2</option><option value=2>Switch 3</option><option value=3>Switch 4</option></select><button id=btnOpenSched class="btn btn-secondary" style=margin-top:6px>Manage Schedule</button><button id=btnPowerOn class="btn btn-secondary" style=margin-top:6px>⚡ Power On Behavior</button></div><div id=schedBody style=display:none><h2>Schedule: <span id=schedSwitchName></span></h2><div id=scheduleList class=schedule-list></div><div class=schedule-form><div class=form-row><div><label>Action</label><select id=schedAction><option value=1>Turn ON</option><option value=0>Turn OFF</option></select></div><div><label>Time</label><input type=time id=schedTime value=08:00></div></div><div class=form-row><label>Days of Week</label><div class=day-grid id=schedDays><button class=day-btn data-day=1>Mo</button><button class=day-btn data-day=2>Tu</button><button class=day-btn data-day=3>We</button><button class=day-btn data-day=4>Th</button><button class=day-btn data-day=5>Fr</button><button class=day-btn data-day=6>Sa</button><button class=day-btn data-day=7>Su</button></div></div><p id=schedError class=sched-error></p><div class=form-actions><button id=btnSchedAdd class="btn btn-primary">Add Event</button><button id=btnSchedDone class="btn btn-secondary">Done</button></div></div></div></section>
 <section class=wifi-config><div class=card-header id=wifiCardHeader><h2>🌐 WiFi Configuration</h2><span class=collapse-icon id=wifiCollapseIcon>▼</span></div><div class="card-body collapsed" id=wifiCardBody><div class=form-group><label>Available Networks</label><button id=btnScan class="btn btn-secondary">Scan</button><select id=scanResults></select></div><div class=form-group><label for=wifiSsid>SSID</label><input type=text id=wifiSsid placeholder="Enter SSID"></div><div class=form-group><label for=wifiPass>Password</label><input type=password id=wifiPass placeholder="Enter password"></div><button id=btnSaveWifi class="btn btn-primary">Save & Reboot</button><button id=btnResetWifi class="btn btn-danger">Reset WiFi</button></div></section>
 <section class=ota><h2>Firmware Update (OTA)</h2><p>Select a <code>.uf2</code> firmware file to upload.</p><input type=file id=otaFile accept=.uf2,.bin><button id=btnOta class="btn btn-warning">Upload Firmware</button><div id=otaProgress class=progress-bar><div id=otaBar></div></div><p id=otaStatus></p></section><section><div class=relay-actions><button id=btnRestart class="btn btn-secondary">🔄 Restart</button><button id=btnFactoryReset class="btn btn-danger">🗑 Factory Reset</button></div></section>
 <div id=powerOnModal class=modal-overlay style=display:none><div class=modal-box><h3>⚙ <span id=powerOnTitle>Switch</span></h3><div id=powerOnOptions></div><button class="btn btn-secondary modal-close" id=btnPowerOnClose>Close</button></div></div>
@@ -207,11 +207,11 @@ async function loadScheds(ri){try{const r=await fetch(API+'/api/schedules');cons
 function renderScheds(ri,all){const list=document.getElementById('scheduleList');const ev=all.filter(e=>e.relay===ri);if(!ev.length){list.innerHTML='<div class=sched-empty>No schedule events. Add one below.</div>';return}
 list.innerHTML='';ev.sort((a,b)=>(a.hour*60+a.min)-(b.hour*60+b.min));ev.forEach(e=>{const d=document.createElement('div');d.className='schedule-item'+(e.enabled?'':' disabled');const ts=String(e.hour).padStart(2,'0')+':'+String(e.min).padStart(2,'0');d.innerHTML='<span class="sched-action '+(e.on?'on':'off')+'">'+(e.on?'ON':'OFF')+'</span><span class=sched-time>'+ts+'</span><span class=sched-days>'+d2s(e.days)+'</span><button class=sched-del data-id="'+e.id+'">✕</button>';list.appendChild(d);d.querySelector('.sched-del').addEventListener('click',function(){delSched(e.id,ri)})})}
 async function delSched(id,ri){try{await fetch(API+'/api/schedule/del',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});loadScheds(ri)}catch(e){}}
-function openSched(ri){editingSchedRelay=ri;selectedDays=0;document.getElementById('schedSwitchName').textContent=switchNames[ri]||('Switch '+(ri+1));document.getElementById('schedAction').value='1';document.getElementById('schedTime').value='08:00';document.getElementById('schedError').classList.remove('show');document.querySelectorAll('.day-btn').forEach(b=>b.classList.remove('active'));document.getElementById('scheduleSection').style.display='block';loadScheds(ri);document.getElementById('scheduleSection').scrollIntoView({behavior:'smooth'})}
+function openSched(ri){editingSchedRelay=ri;selectedDays=0;document.getElementById('schedSwitchName').textContent=switchNames[ri]||('Switch '+(ri+1));document.getElementById('schedAction').value='1';document.getElementById('schedTime').value='08:00';document.getElementById('schedError').classList.remove('show');document.querySelectorAll('.day-btn').forEach(b=>b.classList.remove('active'));document.getElementById('schedBody').style.display='block';loadScheds(ri);document.getElementById('schedBody').scrollIntoView({behavior:'smooth'})}
 async function addSched(){if(editingSchedRelay<0)return;const a=parseInt(document.getElementById('schedAction').value);const tv=document.getElementById('schedTime').value;const[hr,mn]=tv.split(':').map(Number);const el=document.getElementById('schedError');if(selectedDays===0){el.textContent='Select at least one day';el.classList.add('show');return}
 try{const cr=await fetch(API+'/api/schedule/chk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({relay:editingSchedRelay,hour:hr,min:mn})});const cd=await cr.json();if(cd.duplicate){el.textContent='Another event at same time for this switch';el.classList.add('show');return}}catch(e){}
 el.classList.remove('show');try{await fetch(API+'/api/schedules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({relay:editingSchedRelay,on:a===1,hour:hr,min:mn,days:selectedDays})});loadScheds(editingSchedRelay)}catch(e){el.textContent='Failed to add event';el.classList.add('show')}}
-function closeSched(){editingSchedRelay=-1;document.getElementById('scheduleSection').style.display='block'}
+function closeSched(){editingSchedRelay=-1;document.getElementById('schedBody').style.display='none'}
 let wifiCollapsed=true;function toggleWifi(){wifiCollapsed=!wifiCollapsed;const b=document.getElementById('wifiCardBody');const i=document.getElementById('wifiCollapseIcon');if(wifiCollapsed){b.classList.add('collapsed');i.classList.remove('open')}else{b.classList.remove('collapsed');i.classList.add('open')}}
 async function scanWifi(){const sel=document.getElementById('scanResults');sel.innerHTML='<option>Scanning...</option>';try{const r=await fetch(API+'/api/wifi/scan');const n=await r.json();sel.innerHTML='';n.forEach(net=>{const o=document.createElement('option');o.value=net.ssid;o.textContent=net.ssid+' ('+net.rssi+' dBm)';sel.appendChild(o)});if(n.length===0)sel.innerHTML='<option>No networks found</option>'}catch(e){sel.innerHTML='<option>Scan failed</option>'}}
 async function saveWifi(){const ssid=document.getElementById('wifiSsid').value.trim();const pass=document.getElementById('wifiPass').value.trim();if(!ssid)return alert('Enter an SSID');try{const r=await fetch(API+'/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid,pass})});const d=await r.json()}catch(e){alert('Failed to save WiFi')}}
@@ -226,7 +226,8 @@ function renderPo(){const sel=powerOnVals[poIdx]||0;const c=document.getElementB
 async function setPo(idx,val){powerOnVals[idx]=val;try{await fetch(API+'/api/poweron',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(powerOnVals)});renderPo()}catch(e){}}
 document.addEventListener('DOMContentLoaded',function(){document.getElementById('btnOpenSched').addEventListener('click',function(){const idx=parseInt(document.getElementById('schedSwitchSelect').value);openSched(idx)})
 document.getElementById('btnSchedAdd').addEventListener('click',addSched)
-document.getElementById('btnSchedCancel').addEventListener('click',closeSched)
+document.getElementById('btnSchedDone').addEventListener('click',closeSched)
+document.getElementById('btnPowerOn').addEventListener('click',function(){const idx=parseInt(document.getElementById('schedSwitchSelect').value);openPowerOn(idx)})
 document.querySelectorAll('.day-btn').forEach(function(b){b.addEventListener('click',function(){const d=parseInt(b.dataset.day);if(selectedDays&dayB(d)){selectedDays&=~dayB(d);b.classList.remove('active')}else{selectedDays|=dayB(d);b.classList.add('active')}})})
 document.getElementById('btnScan').addEventListener('click',scanWifi)
 document.getElementById('btnSaveWifi').addEventListener('click',saveWifi)
@@ -239,18 +240,6 @@ document.getElementById('scanResults').addEventListener('change',function(){docu
 document.getElementById('btnPowerOnClose').addEventListener('click',function(){document.getElementById('powerOnModal').style.display='none'})
 fetchStatus().then(function(d){if(d){switchNames=d.names||['Switch 1','Switch 2','Switch 3','Switch 4'];powerOnVals=d.powerOn||[0,0,0,0]}})})
 )=====";
-
-// MIME types map
-static const char* getMimeType(const String& path) {
-    if (path.endsWith(".html")) return "text/html";
-    if (path.endsWith(".css"))  return "text/css";
-    if (path.endsWith(".js"))   return "application/javascript";
-    if (path.endsWith(".json")) return "application/json";
-    if (path.endsWith(".png"))  return "image/png";
-    if (path.endsWith(".svg"))  return "image/svg+xml";
-    if (path.endsWith(".ico"))  return "image/x-icon";
-    return "text/plain";
-}
 
 WebPortal::WebPortal(RelayController& relays, WifiManager& wifi, Scheduler& scheduler)
     : _server(80), _relays(relays), _wifi(wifi), _scheduler(scheduler) {}
@@ -926,22 +915,23 @@ void WebPortal::_processDnsRequest() {
 }
 
 // ============================================================
-// Static file serving — embedded PROGMEM assets
+// Static file serving — embedded PROGMEM assets (gzipped)
+// All assets are pre-compressed at build time by tools/gzip_assets.py
 // ============================================================
 
 void WebPortal::handleNotFound() {
     String uri = _server.uri();
 
-    // Serve script.js (PROGMEM, cached by browser)
+    // Serve script.js (PROGMEM, no-cache for development)
     if (uri == "/script.js") {
-        _server.sendHeader("Cache-Control", "public, max-age=86400");
+        _server.sendHeader("Cache-Control", "no-cache");
         _server.send_P(200, "application/javascript", SCRIPT_JS);
         return;
     }
 
-    // Serve settings.js (PROGMEM, cached by browser)
+    // Serve settings.js (PROGMEM, no-cache for development)
     if (uri == "/settings.js") {
-        _server.sendHeader("Cache-Control", "public, max-age=86400");
+        _server.sendHeader("Cache-Control", "no-cache");
         _server.send_P(200, "application/javascript", SETTINGS_JS);
         return;
     }
@@ -954,7 +944,7 @@ void WebPortal::handleNotFound() {
 
     // Settings page — streamed in parts for progressive render
     if (uri == "/settings" || uri == "/settings.html") {
-        _server.sendHeader("Cache-Control", "public, max-age=3600");
+        _server.sendHeader("Cache-Control", "no-cache");
         _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
         _server.send(200, "text/html", "");
         _server.sendContent_P(SETTINGS_HEAD);
@@ -967,10 +957,12 @@ void WebPortal::handleNotFound() {
     // This ensures any captive portal detection URL (captive.apple.com,
     // connectivitycheck.gstatic.com, etc.) serves our portal page,
     // triggering the OS captive portal assistant.
-    _server.sendHeader("Cache-Control", "public, max-age=3600");
+    _server.sendHeader("Cache-Control", "no-cache");
     _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
     _server.send(200, "text/html", "");
     _server.sendContent_P(INDEX_HEAD);
     _server.sendContent_P(INDEX_TAIL);
     _server.sendContent("");
 }
+
+
